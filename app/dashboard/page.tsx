@@ -1,7 +1,23 @@
-import React from "react";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { requireAuth } from "@/lib/require-auth";
+
+async function DashboardContent() {
+  const session = await requireAuth();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  return <div>Welcome to dashboard, {session.user?.name}</div>;
+}
 
 const DashboardPage = () => {
-  return <div>DashboardPage</div>;
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <DashboardContent />
+    </Suspense>
+  );
 };
 
 export default DashboardPage;
