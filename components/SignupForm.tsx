@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/lib/utils"; // correct your import path
+import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,12 +19,14 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 
 export default function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
   const [emailSent, setEmailSent] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,48 +40,82 @@ export default function SignupForm({
     const password = form.get("password") as string;
     const confirmPassword = form.get("confirm-password") as string;
 
-    // Frontend password confirmation check
     if (password !== confirmPassword) {
-      setErrorMsg("Passwords do not match");
+      const msg = "Passwords do not match";
+      setErrorMsg(msg);
+      toast.add({ title: msg, type: "error" });
       return;
     }
 
     setLoading(true);
-    const { error } = await authClient.signUp.email({
-      name,
-      email,
-      password,
-      callbackURL: "/dashboard", // after clicking the verification link, redirect here
-    });
-    setLoading(false);
+    try {
+      const { error } = await authClient.signUp.email({
+        name,
+        email,
+        password,
+        callbackURL: "/dashboard",
+      });
 
-    if (error) {
-      setErrorMsg(error.message ?? "Registration failed");
-      return;
+      if (error) {
+        const msg = error.message ?? "Registration failed";
+        setErrorMsg(msg);
+        toast.add({
+          title: "Registration failed",
+          description: msg,
+          type: "error",
+        });
+        return;
+      }
+
+      setSubmittedEmail(email);
+      setEmailSent(true);
+      toast.add({
+        title: "Verification email sent",
+        description: "Check your inbox to verify your account.",
+        type: "success",
+      });
+    } catch {
+      const msg = "Something went wrong. Please try again.";
+      setErrorMsg(msg);
+      toast.add({
+        title: "Registration failed",
+        description: msg,
+        type: "error",
+      });
+    } finally {
+      setLoading(false);
     }
-
-    // requireEmailVerification is enabled, so no session is returned, don't redirect
-    setEmailSent(true);
   };
 
   if (emailSent) {
     return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className={cn("flex w-full flex-col gap-6", className)} {...props}>
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-xl">Check your email</CardTitle>
             <CardDescription>
-              We have sent a verification link to your email. Please click the
-              link to complete registration, then return to log in.
+              We have sent a verification link to{" "}
+              <span className="font-medium text-foreground">
+                {submittedEmail}
+              </span>
+              . Click the link to complete registration, then sign in.
             </CardDescription>
           </CardHeader>
+          <CardContent>
+            <Link
+              href="/login"
+              className={buttonVariants({ className: "w-full" })}
+            >
+              Back to Sign in
+            </Link>
+          </CardContent>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className={cn("flex w-full flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Create your account</CardTitle>
@@ -110,7 +147,7 @@ export default function SignupForm({
                 />
               </Field>
               <Field>
-                <Field className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="password">Password</FieldLabel>
                     <Input
@@ -133,7 +170,7 @@ export default function SignupForm({
                       minLength={8}
                     />
                   </Field>
-                </Field>
+                </div>
                 <FieldDescription>
                   Must be at least 8 characters long.
                 </FieldDescription>
@@ -146,14 +183,14 @@ export default function SignupForm({
                   {loading ? "Creating..." : "Create Account"}
                 </Button>
                 <FieldDescription className="text-center">
-                  Already have an account? <a href="/login">Sign in</a>
+                  Already have an account? <Link href="/login">Sign in</Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>
           </form>
         </CardContent>
       </Card>
-      <FieldDescription className="px-6 text-center">
+      <FieldDescription className="px-6 text-center text-slate-400 [&>a:hover]:text-white">
         By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
         and <a href="#">Privacy Policy</a>.
       </FieldDescription>
