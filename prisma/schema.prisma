@@ -12,39 +12,97 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  DOCTOR_ADMIN
+  EMPLOYEE
+  PATIENT
+}
+
+enum EmployeeStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum TokenStatus {
+  UPCOMING
+  IN_ROOM
+  CHECKED
+  ABSENT
+  FAILED
+}
+
+enum VisitType {
+  NEW
+  OLD
+}
+
+enum BookingSource {
+  ONLINE
+  WALK_IN
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// ==========================================
+// 1. AUTHENTICATION & USERS (Better-Auth)
+// ==========================================
+
 model User {
-  id            String    @id
+  id            String    @id @default(cuid())
   name          String
-  email         String
+  email         String    @unique
   emailVerified Boolean   @default(false)
+  phone         String?   @unique
   image         String?
+  role          UserRole  @default(PATIENT)
+  banned        Boolean   @default(false)
+  banReason     String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+
+  // Better-Auth relations
   sessions      Session[]
   accounts      Account[]
 
-  @@unique([email])
-  @@map("user")
+  // Domain profiles
+  employeeProfile EmployeeProfile?
+  patientProfile  PatientProfile?
+
+  // Operational relations
+  auditLogs         AuditLog[]
+  requestedEdits    PatientEditRequest[] @relation("RequestedByEmployee")
+  reviewedEdits     PatientEditRequest[] @relation("ReviewedByDoctor")
+  createdTokens     Token[]              @relation("TokenCreator")
+
+  @@index([role])
+  @@index([phone])
 }
 
 model Session {
-  id        String   @id
+  id        String   @id @default(cuid())
   expiresAt DateTime
-  token     String
+  token     String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
   userAgent String?
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([token])
-  @@index([userId])
-  @@map("session")
 }
 
 model Account {
-  id                    String    @id
+  id                    String    @id @default(cuid())
   accountId             String
   providerId            String
   userId                String
@@ -58,19 +116,233 @@ model Account {
   password              String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
-
-  @@index([userId])
-  @@map("account")
 }
 
 model Verification {
-  id         String   @id
+  id         String   @id @default(cuid())
   identifier String
   value      String
   expiresAt  DateTime
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+}
 
-  @@index([identifier])
-  @@map("verification")
+// ==========================================
+// 2. CLINIC BRANCHES & SCHEDULES
+// ==========================================
+
+model Branch {
+  id               String   @id @default(cuid())
+  name             String
+  address          String
+  city             String
+  contactPhone     String
+  dailyTokenLimit  Int      @default(40)
+  avgConsultMins   Int      @default(10)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  schedules        BranchSchedule[]
+  employees        EmployeeProfile[]
+  tokens           Token[]
+  prescriptions    Prescription[]
+}
+
+model BranchSchedule {
+  id          String  @id @default(cuid())
+  branchId    String
+  branch      Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int     // 0 = Sunday ... 6 = Saturday
+  startTime   String  // "16:00" (24h format)
+  endTime     String  // "21:00"
+  isActive    Boolean @default(true)
+
+  @@unique([branchId, dayOfWeek])
+}
+
+// ==========================================
+// 3. ROLE PROFILES (EMPLOYEE & PATIENT)
+// ==========================================
+
+model EmployeeProfile {
+  id           String         @id @default(cuid())
+  userId       String         @unique
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId     String?
+  branch       Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  designation  String         @default("Assistant")
+  status       EmployeeStatus @default(PENDING)
+  approvedAt   DateTime?
+  suspendedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([branchId, status])
+}
+
+model PatientProfile {
+  id               String    @id @default(cuid())
+  userId           String?   @unique // Nullable to support walk-in patients without login
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  patientCode      String    @unique // e.g., "PT-2026-0001"
+  fullName         String
+  phone            String    @unique
+  age              Int
+  gender           Gender
+  bloodGroup       String?
+  address          String?
+  chronicNotes     String?   @db.Text // Allergies / chronic conditions
+  whatsappOptIn    Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tokens           Token[]
+  prescriptions    Prescription[]
+  medicalReports   MedicalReport[]
+  editRequests     PatientEditRequest[]
+
+  @@index([phone])
+  @@index([fullName])
+}
+
+// ==========================================
+// 4. TOKENS & LIVE QUEUE MANAGEMENT
+// ==========================================
+
+model Token {
+  id               String        @id @default(cuid())
+  tokenNumber      Int
+  appointmentDate  DateTime      @db.Date
+  scheduledTime    String?       // Estimated slot e.g., "17:20"
+  status           TokenStatus   @default(UPCOMING)
+  visitType        VisitType     @default(NEW)
+  source           BookingSource @default(ONLINE)
+  chiefComplaint   String?
+  whatsappNotified Boolean       @default(false)
+
+  branchId         String
+  branch           Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  patientId        String
+  patient          PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  createdById      String?
+  createdBy        User?         @relation("TokenCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  prescription     Prescription?
+
+  checkedInAt      DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([branchId, appointmentDate, tokenNumber])
+  @@index([branchId, appointmentDate, status])
+  @@index([patientId, appointmentDate])
+}
+
+// ==========================================
+// 5. PRESCRIPTIONS & DIAGNOSTIC REPORTS
+// ==========================================
+
+model Prescription {
+  id               String   @id @default(cuid())
+  prescriptionCode String   @unique // e.g., "RX-2026-00412"
+  tokenId          String   @unique
+  token            Token    @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+
+  patientId        String
+  patient          PatientProfile @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  branchId         String
+  branch           Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  // Clinical vitals & diagnosis
+  vitals           Json?    // { bp: "120/80", pulse: 76, temp: "98.6F", weight: "68kg" }
+  symptoms         String?  @db.Text
+  diagnosis        String   @db.Text
+  advice           String?  @db.Text
+  recommendedTests String[] // e.g., ["CBC", "Serum Creatinine"]
+  followUpDate     DateTime? @db.Date
+  isLocked         Boolean  @default(false)
+
+  medicines        PrescriptionMedicine[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([patientId, createdAt])
+}
+
+model PrescriptionMedicine {
+  id             String       @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicineName   String       // e.g., "Tab. Napa Extend 665mg"
+  dosage         String       // e.g., "1 + 0 + 1"
+  mealRelation   String       // e.g., "After Meal"
+  duration       String       // e.g., "7 days"
+  notes          String?
+  sortOrder      Int          @default(0)
+}
+
+model MedicalReport {
+  id               String         @id @default(cuid())
+  patientId        String
+  patient          PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  title            String         // e.g., "Blood Sugar Fasting Report"
+  reportType       String         // "LAB", "IMAGING", "PREVIOUS_RX"
+  cloudinaryUrl    String
+  cloudinaryPubId  String
+  fileFormat       String         // "pdf", "jpg", "png"
+  testDate         DateTime?      @db.Date
+  doctorNotes      String?
+  uploadedAt       DateTime       @default(now())
+
+  @@index([patientId, uploadedAt])
+}
+
+// ==========================================
+// 6. EMPLOYEE EDIT-ACCESS APPROVAL WORKFLOW
+// ==========================================
+
+model PatientEditRequest {
+  id             String         @id @default(cuid())
+  patientId      String
+  patient        PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  requestedById  String
+  requestedBy    User           @relation("RequestedByEmployee", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  reviewedById   String?
+  reviewedBy     User?          @relation("ReviewedByDoctor", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  proposedData   Json           // e.g., { "phone": "+88017...", "age": 34 }
+  reason         String
+  status         RequestStatus  @default(PENDING)
+  reviewedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([status, createdAt])
+}
+
+// ==========================================
+// 7. IMMUTABLE AUDIT LOGGING
+// ==========================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actorRole   UserRole
+  action      String   // e.g., "TOKEN_STATUS_CHANGED", "PATIENT_BRANCH_SHIFTED", "EMPLOYEE_SUSPENDED"
+  entityType  String   // "Token", "PatientProfile", "Prescription", "EmployeeProfile"
+  entityId    String
+  beforeState Json?
+  afterState  Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
 }
