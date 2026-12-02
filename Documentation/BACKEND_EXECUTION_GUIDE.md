@@ -21,13 +21,13 @@ Never jump straight into writing `/api/tokens` or `/api/prescriptions` first. Bu
 ### Phase 1: Core Infrastructure (`src/lib/`)
 Create these files first before touching `src/app/api/`:
 
-- [ ] **`src/lib/api-response.ts`** — Standardized `{ success, data, meta }` and `{ success, error: { code, message, details } }` helpers.
-- [ ] **`src/lib/date.ts`** — Normalize all `appointmentDate` inputs to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) in `Asia/Dhaka` (UTC+6) and compute `scheduledTime` (`startTime + (tokenNumber - 1) * avgConsultMins`).
-- [ ] **`src/lib/auth-guard.ts`** — Reusable `withAuth(req, allowedRoles)` wrapper that checks Better-Auth session, blocks `user.banned === true`, and verifies `employeeProfile.status === 'ACTIVE'` when `role === 'EMPLOYEE'`.
-- [ ] **`src/lib/audit.ts`** — `logAudit(tx, params)` function accepting a Prisma transaction client (`tx`) so audit logs commit atomically with business writes.
-- [ ] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
-- [ ] **`src/lib/whatsapp.ts`** — Non-blocking `sendWhatsAppAlert()` helper with safe `try/catch` (a WhatsApp API timeout must never fail a token booking HTTP request).
-- [ ] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
+- [x] **`src/lib/api-response.ts`** — Standardized `{ success, data, meta }` and `{ success, error: { code, message, details } }` helpers.
+- [x] **`src/lib/date.ts`** — Normalize all `appointmentDate` inputs to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) in `Asia/Dhaka` (UTC+6) and compute `scheduledTime` (`startTime + (tokenNumber - 1) * avgConsultMins`).
+- [x] **`src/lib/auth-guard.ts`** — Reusable `withAuth(req, allowedRoles)` wrapper that checks Better-Auth session, blocks `user.banned === true`, and verifies `employeeProfile.status === 'ACTIVE'` when `role === 'EMPLOYEE'`.
+- [x] **`src/lib/audit.ts`** — `logAudit(tx, params)` function accepting a Prisma transaction client (`tx`) so audit logs commit atomically with business writes.
+- [x] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
+- [x] **`src/lib/whatsapp.ts`** — Non-blocking `sendWhatsAppAlert()` helper with safe `try/catch` (a WhatsApp API timeout must never fail a token booking HTTP request).
+- [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
 - [ ] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema`
