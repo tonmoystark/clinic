@@ -1,0 +1,140 @@
+# Backend Product Requirements Document (PRD)
+**Project:** Multi-Branch Doctor Chamber & Live Token Management System  
+**Document Version:** 1.0  
+**Date:** December 1, 2026  
+**Architecture Style:** RESTful Next.js App Router Route Handlers (`app/api/**`) consumed via TanStack Query (No Server Actions)
+
+---
+
+## 1. Executive Summary & Objectives
+The backend powers a multi-branch outpatient clinic system supporting three distinct personas: **Doctor (Admin)**, **Employee (Compounder/Receptionist)**, and **Patient**. The primary operational goals are:
+1. **Zero-Collision Daily Token Queueing:** Concurrency-safe token issuance per branch per date, supporting both online self-booking and walk-in desk registration.
+2. **Real-Time Waiting Room Synchronization:** Sub-second status transitions (`UPCOMING` → `IN_ROOM` → `CHECKED` | `ABSENT` | `FAILED`) pushed via Pusher to invalidate TanStack Query caches across all connected clients.
+3. **Cross-Branch Mobility:** Instant patient/token shifting across clinic branches with recalculated queue positioning and automated WhatsApp alerts.
+4. **Role-Scoped Governance & Compliance:** Strict RBAC via Better-Auth, supervisor approval workflows for employee edits to patient demographics, immutable prescription locking, and comprehensive audit logging.
+
+---
+
+## 2. Technology Stack & Infrastructure
+
+| Layer | Technology | Responsibility |
+| :--- | :--- | :--- |
+| **Runtime & API** | Next.js App Router (`app/api/**`) | RESTful JSON endpoints with centralized error/auth wrappers |
+| **Language** | TypeScript (Strict Mode) | End-to-end type safety across payloads, Prisma models, and responses |
+| **Database & ORM** | PostgreSQL (Neon) + Prisma | Relational persistence, atomic `$transaction` locks, composite unique keys |
+| **Authentication** | Better-Auth | Session management, role enforcement (`DOCTOR_ADMIN`, `EMPLOYEE`, `PATIENT`), user suspension (`banned`) |
+| **Validation** | Zod | Shared request body, query param, and environment variable validation |
+| **Real-Time Events** | Pusher Channels | Event broadcasting on `branch-{branchId}-{YYYY-MM-DD}` |
+| **Media & Reports** | Cloudinary | Signed direct client uploads for diagnostic PDFs/images |
+| **Notifications** | WhatsApp Cloud API / Twilio | Booking confirmations, branch-shift notices, and 3-token proximity alerts |
+| **Observability** | Prisma `AuditLog` Table | Immutable trail of state mutations, actors, timestamps, and JSON diffs |
+
+---
+
+## 3. User Roles & Permission Matrix
+
+| Capability / Endpoint Domain | `DOCTOR_ADMIN` | `EMPLOYEE` (Active) | `PATIENT` |
+| :--- | :---: | :---: | :---: |
+| Create / Update Branches & Schedules | Yes | No | No |
+| Add, Approve, or Suspend Employees | Yes | No | No |
+| View All Patients & Full History | Yes | Yes | No (Self only) |
+| Edit Patient Demographics Directly | Yes | No (Must submit request) | Self only |
+| Approve / Reject Employee Edit Requests | Yes | No | No |
+| View Detailed Daily Tokens (Names/Phones) | Yes | Yes | No (Masked queue only) |
+| Create Online / Walk-In Token | Yes | Yes (Walk-in & Online) | Yes (Self online only) |
+| Update Token Status (`IN_ROOM`, `CHECKED`, etc.) | Yes | Yes | No |
+| Shift Patient Token to Another Branch | Yes | Yes | No |
+| Create / Edit / Lock Prescriptions | Yes | No | Read-only (Self) |
+| Upload / View Diagnostic Reports | View All | View All | Upload & View Self |
+| View System Audit Logs | Yes | No | No |
+
+---
+
+## 4. Functional Requirements
+
+### FR-1: Authentication & Employee Lifecycle
+- **FR-1.1:** Registration defaults new users to `PATIENT`. Staff registration creates an `EmployeeProfile` with `status = PENDING` and blocks staff endpoints until approved.
+- **FR-1.2:** `DOCTOR_ADMIN` can directly create an active employee or approve/suspend existing employees. Suspending sets `EmployeeProfile.status = SUSPENDED` and `User.banned = true`, immediately revoking active Better-Auth sessions.
+
+### FR-2: Branch & Chamber Schedule Management
+- **FR-2.1:** Each branch defines `dailyTokenLimit` (default `40`), `avgConsultMins` (default `10`), and weekly operating windows (`BranchSchedule` by `dayOfWeek` `0–6`).
+- **FR-2.2:** Token booking requests for inactive branches or closed days of the week must return `400 Bad Request`.
+
+### FR-3: Atomic Token Issuance & New/Old Detection
+- **FR-3.1:** Token numbers increment sequentially starting at `1` per `(branchId, appointmentDate)`.
+- **FR-3.2:** Issuance executes inside a `prisma.$transaction` enforcing `count(activeTokens) < branch.dailyTokenLimit`. Exceeding the cap returns `409 Conflict` (`DAILY_LIMIT_REACHED`).
+- **FR-3.3:** On creation, the backend checks prior `CHECKED` tokens for `patientId`. Zero prior completed visits tags the token `visitType = NEW`; `>= 1` tags it `visitType = OLD`.
+- **FR-3.4:** `scheduledTime` is calculated dynamically: `branchSchedule.startTime + (tokenNumber - 1) * avgConsultMins`.
+
+### FR-4: Live Queue State Machine & Privacy Masking
+- **FR-4.1:** Valid token statuses: `UPCOMING`, `IN_ROOM`, `CHECKED`, `ABSENT`, `FAILED`.
+- **FR-4.2:** `GET /api/tokens` returns full patient metadata for `DOCTOR_ADMIN` and `EMPLOYEE`.
+- **FR-4.3:** `GET /api/tokens/queue` (accessible to `PATIENT`) strips all PII (`fullName`, `phone`, `chiefComplaint`), returning only `tokenNumber`, `status`, `scheduledTime`, and `remainingTokensCount`.
+
+### FR-5: Cross-Branch Patient Shifting
+- **FR-5.1:** `PATCH /api/tokens/[id]/shift-branch` transfers an `UPCOMING` token from `sourceBranchId` to `targetBranchId` for a specified date.
+- **FR-5.2:** Executed atomically: marks the original token `FAILED` (with audit reason), issues the next valid `tokenNumber` at `targetBranchId`, triggers Pusher updates on **both** branch channels, and dispatches a WhatsApp update to the patient.
+
+### FR-6: Supervised Patient Data Editing
+- **FR-6.1:** Employees cannot mutate `PatientProfile` fields directly. They submit `POST /api/patients/edit-requests` containing `proposedData` (JSON) and `reason`.
+- **FR-6.2:** `DOCTOR_ADMIN` reviews pending tickets via `PATCH /api/patients/edit-requests/[id]/review`. Approving merges `proposedData` into `PatientProfile` and logs before/after snapshots in `AuditLog`.
+
+### FR-7: Prescriptions & Diagnostic Reports
+- **FR-7.1:** A prescription links `1:1` to a `Token` (`prescriptionCode` formatted `RX-YYYY-XXXXX`) and stores structured `vitals` (JSON), `diagnosis`, `advice`, `recommendedTests`, `followUpDate`, and ordered `PrescriptionMedicine` rows.
+- **FR-7.2:** Doctors can edit prescriptions until `isLocked = true` (auto-locked 24 hours after creation or manually locked).
+- **FR-7.3:** Diagnostic reports use a two-step signed flow: `POST /api/reports/sign-upload` returns a short-lived Cloudinary signature; `POST /api/reports` persists the returned `cloudinaryUrl` and `cloudinaryPubId`.
+
+### FR-8: Automated WhatsApp Alerts
+- **FR-8.1:** Triggers fire asynchronously (non-blocking to HTTP response) on three events when `patient.whatsappOptIn === true`:
+  1. **Booking Confirmed:** Sends Token #, Branch, Date, and Estimated Time.
+  2. **Queue Proximity:** When any token moves to `IN_ROOM` or `CHECKED`, finds the `UPCOMING` token 3 positions ahead (`whatsappNotified === false`), sends a turn-approaching alert, and sets `whatsappNotified = true`.
+  3. **Branch Shifted:** Sends updated branch name, address, and new token number.
+
+---
+
+## 5. API Specification
+
+### 5.1 Standardized Response Envelope
+All Route Handlers return consistent JSON envelopes and HTTP status codes:
+
+```json
+// Success (200 / 201)
+{
+  "success": true,
+  "data": { ... },
+  "meta": { "total": 40, "remaining": 14 }
+}
+
+// Error (400 / 401 / 403 / 404 / 409 / 500)
+{
+  "success": false,
+  "error": {
+    "code": "DAILY_LIMIT_REACHED",
+    "message": "All 40 tokens for Uttara Branch on 2026-12-05 are booked.",
+    "details": null
+  }
+}
+5.2 Endpoint CatalogMethodEndpointAllowed RolesDescriptionALL/api/auth/[...all]PublicBetter-Auth login, register, logout, session endpointsGET/api/branchesAll AuthList active branches with weekly schedulesPOST/api/branchesDOCTOR_ADMINCreate a new clinic branchPUT/api/branches/[id]/scheduleDOCTOR_ADMINUpsert weekly chamber days/hours for a branchGET/api/employeesDOCTOR_ADMINList all employees filtered by status or branchIdPOST/api/employeesDOCTOR_ADMINDirectly register & activate an employee accountPATCH/api/employees/[id]/statusDOCTOR_ADMINApprove (ACTIVE) or suspend (SUSPENDED) employeeGET/api/patientsDOCTOR_ADMIN, EMPLOYEESearch patients by name, phone, or patientCodePOST/api/patientsDOCTOR_ADMIN, EMPLOYEECreate walk-in PatientProfile (without login user)GET/api/patients/mePATIENTFetch own profile, tokens, prescriptions, and reportsPATCH/api/patients/mePATIENTUpdate own demographic fields (name, age, address, whatsappOptIn)GET/api/patients/[id]DOCTOR_ADMIN, EMPLOYEEFull patient dossier + visit historyPATCH/api/patients/[id]DOCTOR_ADMINDirect edit of patient personal dataGET/api/patients/edit-requestsDOCTOR_ADMIN, EMPLOYEEList demographic edit requests (PENDING, APPROVED, REJECTED)POST/api/patients/edit-requestsEMPLOYEERequest approval to edit a patient's personal dataPATCH/api/patients/edit-requests/[id]/reviewDOCTOR_ADMINApprove/reject edit request & apply JSON diffGET/api/tokensDOCTOR_ADMIN, EMPLOYEEFull token list with NEW/OLD badge, time, and patient infoGET/api/tokens/queueAll AuthPrivacy-masked live queue + tokensRemaining countGET/api/tokens/statsDOCTOR_ADMIN, EMPLOYEEDaily summary (total, remaining, checked, newCount, oldCount)POST/api/tokensAll AuthIssue new token (online self-booking or staff walk-in)PATCH/api/tokens/[id]/statusDOCTOR_ADMIN, EMPLOYEETransition token status + Pusher emit + WhatsApp proximity checkPATCH/api/tokens/[id]/shift-branchDOCTOR_ADMIN, EMPLOYEEReassign token to another branch + Pusher emit + WhatsApp alertGET/api/prescriptionsDOCTOR_ADMIN, PATIENTList prescriptions (filtered by patientId or self)POST/api/prescriptionsDOCTOR_ADMINCreate structured prescription linked to a tokenGET/api/prescriptions/[id]DOCTOR_ADMIN, PATIENTFetch complete A4-ready prescription payloadPATCH/api/prescriptions/[id]DOCTOR_ADMINEdit unlocked prescription or toggle isLockedPOST/api/reports/sign-uploadDOCTOR_ADMIN, PATIENTGenerate Cloudinary signed upload parametersGET/api/reportsDOCTOR_ADMIN, EMPLOYEE, PATIENTList diagnostic reports for a patientPOST/api/reportsDOCTOR_ADMIN, PATIENTSave uploaded Cloudinary report metadataGET/api/audit-logsDOCTOR_ADMINPaginated audit trail filtered by actorId, entityType, or date6. Database Schema & Indexing StrategyThe data layer uses PostgreSQL (Neon) managed via Prisma with the following core entities and performance indexes:User / Session / Account / Verification: Better-Auth core tables extended with role (DOCTOR_ADMIN | EMPLOYEE | PATIENT), phone, and banned.Branch & BranchSchedule: Enforces @@unique([branchId, dayOfWeek]) to prevent overlapping daily schedules.EmployeeProfile: 1:1 with User, indexed on [branchId, status].PatientProfile: Optional 1:1 with User (userId nullable to support walk-ins), unique patientCode and phone.Token: Enforces @@unique([branchId, appointmentDate, tokenNumber]) and composite index @@index([branchId, appointmentDate, status]) for sub-10ms live queue reads.Prescription & PrescriptionMedicine: Stores vitals as Json, recommendedTests as String[], and ordered medicine rows with cascade delete.MedicalReport: Stores cloudinaryUrl and cloudinaryPubId (never binary blobs in Postgres).PatientEditRequest: Tracks proposedData (Json), status, requestedById, and reviewedById.AuditLog: Indexed on [entityType, entityId] and [actorId, createdAt], storing beforeState and afterState JSON snapshots.7. Real-Time Event Contract (Pusher)Channel Naming: branch-{branchId}-{YYYY-MM-DD} (e.g., branch-clx91a2b-2026-12-05)Events Emitted:token:created — Payload: { tokenId, tokenNumber, status, visitType }token:updated — Payload: { tokenId, tokenNumber, previousStatus, newStatus }token:shifted — Payload: { tokenId, fromBranchId, toBranchId, newTokenNumber }Client Handling: TanStack Query hooks subscribe to the active branch/date channel and call queryClient.invalidateQueries() on ['tokens', branchId, date], ['queue', branchId, date], and ['token-stats', branchId, date].8. Non-Functional Requirements & Edge CasesConcurrency & Race Conditions: Token creation and branch shifting must execute inside prisma.$transaction with retry handling for Prisma P2002 unique constraint conflicts so simultaneous online + walk-in requests never collide.Idempotency: WhatsApp proximity alerts check Token.whatsappNotified === false before sending and flip it to true atomically to prevent duplicate messages if a receptionist toggles status back and forth.Authorization Middleware (withAuth wrapper): Every Route Handler wraps execution in a reusable withAuth(req, allowedRoles) guard that validates the Better-Auth session, verifies user.banned === false, and confirms employeeProfile.status === 'ACTIVE' for EMPLOYEE callers.Timezone Consistency: All appointmentDate values are normalized to UTC midnight (YYYY-MM-DDT00:00:00.000Z) using the clinic's local timezone (Asia/Dhaka, UTC+6) before querying or inserting tokens.Audit Atomicity: Critical mutations (TOKEN_STATUS_CHANGED, PATIENT_BRANCH_SHIFTED, EMPLOYEE_SUSPENDED, PATIENT_DATA_APPROVED_EDIT, PRESCRIPTION_CREATED) write their AuditLog row inside the same database transaction as the primary write.9. Environment Variables RequiredCode snippet# Database (Neon)
+DATABASE_URL="postgresql://user:pass@ep-xxx.aws.neon.tech/clinic?sslmode=require"
+
+# Better-Auth
+BETTER_AUTH_SECRET=""
+BETTER_AUTH_URL="http://localhost:3000"
+
+# Pusher
+PUSHER_APP_ID=""
+PUSHER_KEY=""
+PUSHER_SECRET=""
+PUSHER_CLUSTER="ap2"
+NEXT_PUBLIC_PUSHER_KEY=""
+NEXT_PUBLIC_PUSHER_CLUSTER="ap2"
+
+# Cloudinary
+CLOUDINARY_CLOUD_NAME=""
+CLOUDINARY_API_KEY=""
+CLOUDINARY_API_SECRET=""
+
+# WhatsApp Alerts (Twilio / Meta Cloud API)
+WHATSAPP_PROVIDER="meta"
+WHATSAPP_PHONE_NUMBER_ID=""
+WHATSAPP_ACCESS_TOKEN=""
