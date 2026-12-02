@@ -30,12 +30,12 @@ Create these files first before touching `src/app/api/`:
 - [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
-- [ ] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema`
-- [ ] **`employee.schema.ts`** — `createEmployeeSchema`, `updateEmployeeStatusSchema`
-- [ ] **`patient.schema.ts`** — `createWalkInPatientSchema`, `updatePatientSchema`, `createEditRequestSchema`, `reviewEditRequestSchema`
-- [ ] **`token.schema.ts`** — `createTokenSchema`, `updateTokenStatusSchema`, `shiftBranchSchema`
-- [ ] **`prescription.schema.ts`** — `createPrescriptionSchema`, `updatePrescriptionSchema`
-- [ ] **`report.schema.ts`** — `signReportSchema`, `saveReportSchema`
+- [x] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema`
+- [x] **`employee.schema.ts`** — `createEmployeeSchema`, `updateEmployeeStatusSchema`
+- [x] **`patient.schema.ts`** — `createWalkInPatientSchema`, `updatePatientSchema`, `createEditRequestSchema`, `reviewEditRequestSchema`
+- [x] **`token.schema.ts`** — `createTokenSchema`, `updateTokenStatusSchema`, `shiftBranchSchema`
+- [x] **`prescription.schema.ts`** — `createPrescriptionSchema`, `updatePrescriptionSchema`
+- [x] **`report.schema.ts`** — `signReportSchema`, `saveReportSchema`
 
 ### Phase 3: Seed Initial Admin & Branch (`prisma/seed.ts`)
 - [ ] Seed 1 `DOCTOR_ADMIN` user (or promote your registered test user in Neon Studio to `role = 'DOCTOR_ADMIN'`).
