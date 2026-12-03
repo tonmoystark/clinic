@@ -47,7 +47,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `GET /api/branches` & `POST /api/branches`
    - `GET /api/branches/[id]` & `PATCH /api/branches/[id]`
    - `GET /api/branches/[id]/schedule` & `PUT /api/branches/[id]/schedule`
-2. **Module B — Employees:**
+2. **Module B — Employees:** *(Completed)*
    - `GET /api/employees` & `POST /api/employees`
    - `PATCH /api/employees/[id]/status` (Approve `ACTIVE` or Suspend `SUSPENDED` + set `User.banned = true` + write `AuditLog`)
 3. **Module C — Patients & Supervised Edit Requests:**
