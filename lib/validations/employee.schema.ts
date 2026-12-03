@@ -26,6 +26,9 @@ export const updateEmployeeStatusSchema = z.object({
 export const employeeQuerySchema = z.object({
   status: employeeStatusSchema.optional(),
   branchId: idSchema.optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
