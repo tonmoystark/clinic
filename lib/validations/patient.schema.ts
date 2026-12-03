@@ -28,7 +28,6 @@ export const createWalkInPatientSchema = z.object({
   bloodGroup: bloodGroupSchema.nullable().optional(),
   address: z.string().trim().max(300).nullable().optional(),
   chronicNotes: z.string().trim().max(2000).nullable().optional(),
-  whatsappOptIn: z.boolean().default(true),
 });
 
 export const updatePatientSchema = z
@@ -40,7 +39,6 @@ export const updatePatientSchema = z
     bloodGroup: bloodGroupSchema.nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
     chronicNotes: z.string().trim().max(2000).nullable().optional(),
-    whatsappOptIn: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one patient field must be provided for update.",
@@ -53,7 +51,6 @@ export const updateSelfPatientSchema = z
     gender: genderSchema.optional(),
     bloodGroup: bloodGroupSchema.nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
-    whatsappOptIn: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one profile field must be provided for update.",

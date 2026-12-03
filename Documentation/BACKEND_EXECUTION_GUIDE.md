@@ -8,7 +8,7 @@
 ## 1. Golden Rule of Build Order
 Never jump straight into writing `/api/tokens` or `/api/prescriptions` first. Build from the **inside out** in 5 strict layers so every route handler reuses the same auth guard, response envelope, Zod schemas, and transaction helpers:
 
-1. **Layer 1:** Core Utilities (`src/lib/*` — Response wrapper, `withAuth` RBAC guard, Audit helper, Date normalizer, Pusher, Cloudinary, WhatsApp)
+1. **Layer 1:** Core Utilities (`src/lib/*` — Response wrapper, `withAuth` RBAC guard, Audit helper, Date normalizer, Pusher, Cloudinary)
 2. **Layer 2:** Shared Zod Validation Schemas (`src/lib/validations/*`)
 3. **Layer 3:** Seed Script (`prisma/seed.ts` — 1 `DOCTOR_ADMIN`, 1 `Branch`, 1 `BranchSchedule`)
 4. **Layer 4:** Route Handlers in dependency order (Branches → Employees → Patients → Tokens → Prescriptions → Reports → Audit Logs)
@@ -26,7 +26,6 @@ Create these files first before touching `src/app/api/`:
 - [x] **`src/lib/auth-guard.ts`** — Reusable `withAuth(req, allowedRoles)` wrapper that checks Better-Auth session, blocks `user.banned === true`, and verifies `employeeProfile.status === 'ACTIVE'` when `role === 'EMPLOYEE'`.
 - [x] **`src/lib/audit.ts`** — `logAudit(tx, params)` function accepting a Prisma transaction client (`tx`) so audit logs commit atomically with business writes.
 - [x] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
-- [x] **`src/lib/whatsapp.ts`** — Non-blocking `sendWhatsAppAlert()` helper with safe `try/catch` (a WhatsApp API timeout must never fail a token booking HTTP request).
 - [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
@@ -57,10 +56,10 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `GET /api/patients/edit-requests` & `POST /api/patients/edit-requests` (`EMPLOYEE` request)
    - `PATCH /api/patients/edit-requests/[id]/review` (`DOCTOR_ADMIN` approve/reject + merge `proposedData`)
 4. **Module D — Core Token Engine (Highest Priority):**
-   - `POST /api/tokens` (Atomic `$transaction`, daily cap check, `NEW`/`OLD` check, `P2002` retry, Pusher broadcast, WhatsApp confirmation)
+   - `POST /api/tokens` (Atomic `$transaction`, daily cap check, `NEW`/`OLD` check, `P2002` retry, Pusher broadcast)
    - `GET /api/tokens` (Staff full view) & `GET /api/tokens/queue` (Patient PII-masked view) & `GET /api/tokens/stats`
-   - `PATCH /api/tokens/[id]/status` (`IN_ROOM` / `CHECKED` triggers 3-token-ahead WhatsApp proximity alert)
-   - `PATCH /api/tokens/[id]/shift-branch` (Atomic cross-branch transfer + dual Pusher emit + WhatsApp notice)
+   - `PATCH /api/tokens/[id]/status` (Status transitions + Pusher broadcast + audit log)
+   - `PATCH /api/tokens/[id]/shift-branch` (Atomic cross-branch transfer + dual Pusher emit)
 5. **Module E — Prescriptions & Diagnostic Reports:**
    - `POST /api/prescriptions` & `GET /api/prescriptions`
    - `GET /api/prescriptions/[id]` & `PATCH /api/prescriptions/[id]` (Enforce `isLocked` check)

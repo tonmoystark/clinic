@@ -193,7 +193,6 @@ model PatientProfile {
   bloodGroup       String?
   address          String?
   chronicNotes     String?   @db.Text // Allergies / chronic conditions
-  whatsappOptIn    Boolean   @default(true)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -219,7 +218,6 @@ model Token {
   visitType        VisitType     @default(NEW)
   source           BookingSource @default(ONLINE)
   chiefComplaint   String?
-  whatsappNotified Boolean       @default(false)
 
   branchId         String
   branch           Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
