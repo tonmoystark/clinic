@@ -37,15 +37,16 @@ Create these files first before touching `src/app/api/`:
 - [x] **`report.schema.ts`** — `signReportSchema`, `saveReportSchema`
 
 ### Phase 3: Seed Initial Admin & Branch (`prisma/seed.ts`)
-- [ ] Seed 1 `DOCTOR_ADMIN` user (or promote your registered test user in Neon Studio to `role = 'DOCTOR_ADMIN'`).
-- [ ] Seed 1 default `Branch` and active `BranchSchedule` so you can immediately test token issuance without building the branch UI first.
+- [x] Seed 1 `DOCTOR_ADMIN` user (or promote your registered test user in Neon Studio to `role = 'DOCTOR_ADMIN'`).
+- [x] Seed 1 default `Branch` and active `BranchSchedule` so you can immediately test token issuance without building the branch UI first.
 
 ### Phase 4: Build Route Handlers in Dependency Order
 Build and test each module in Postman / Thunder Client / REST Client before moving to the next:
 
-1. **Module A — Branches & Schedules:**
+1. **Module A — Branches & Schedules:** *(Completed)*
    - `GET /api/branches` & `POST /api/branches`
-   - `PUT /api/branches/[id]/schedule`
+   - `GET /api/branches/[id]` & `PATCH /api/branches/[id]`
+   - `GET /api/branches/[id]/schedule` & `PUT /api/branches/[id]/schedule`
 2. **Module B — Employees:**
    - `GET /api/employees` & `POST /api/employees`
    - `PATCH /api/employees/[id]/status` (Approve `ACTIVE` or Suspend `SUSPENDED` + set `User.banned = true` + write `AuditLog`)

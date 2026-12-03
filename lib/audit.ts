@@ -9,6 +9,7 @@ export type AuditPrismaClient = Prisma.TransactionClient | typeof prisma;
 
 export type AuditAction =
   | "BRANCH_CREATED"
+  | "BRANCH_UPDATED"
   | "BRANCH_SCHEDULE_UPDATED"
   | "EMPLOYEE_CREATED"
   | "EMPLOYEE_APPROVED"
