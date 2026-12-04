@@ -36,7 +36,13 @@ export const tokenQuerySchema = z.object({
   status: tokenStatusSchema.optional(),
 });
 
+export const tokenStatsQuerySchema = z.object({
+  branchId: idSchema.optional(),
+  date: dateStringSchema.optional(),
+});
+
 export type CreateTokenInput = z.infer<typeof createTokenSchema>;
 export type UpdateTokenStatusInput = z.infer<typeof updateTokenStatusSchema>;
 export type ShiftBranchInput = z.infer<typeof shiftBranchSchema>;
 export type TokenQueryInput = z.infer<typeof tokenQuerySchema>;
+export type TokenStatsQueryInput = z.infer<typeof tokenStatsQuerySchema>;

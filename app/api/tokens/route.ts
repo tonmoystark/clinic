@@ -4,21 +4,157 @@ import { withAuth } from "@/lib/auth-guard";
 import {
   ApiError,
   apiCreated,
+  apiSuccess,
   handleApiError,
 } from "@/lib/api-response";
 import { logAudit } from "@/lib/audit";
 import {
+  getDhakaDayOfWeek,
   isPastDhakaDate,
   normalizeAppointmentDate,
+  toAppointmentDateString,
 } from "@/lib/date";
 import { broadcastBranchEvent } from "@/lib/pusher-server";
 import {
   MAX_TOKEN_RETRY_ATTEMPTS,
   isTokenNumberUniqueConflict,
   issueTokenInTx,
+  tokenDetailSelect,
 } from "@/lib/token-helpers";
-import { createTokenSchema } from "@/lib/validations";
-import type { BookingSource } from "@/lib/generated/prisma/client";
+import { createTokenSchema, tokenQuerySchema } from "@/lib/validations";
+import type {
+  BookingSource,
+  TokenStatus,
+  VisitType,
+} from "@/lib/generated/prisma/client";
+
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await withAuth(req, ["DOCTOR_ADMIN", "EMPLOYEE"]);
+    if (!authResult.ok) return authResult.response;
+
+    const sp = req.nextUrl.searchParams;
+    const query = tokenQuerySchema.parse({
+      branchId: sp.get("branchId") ?? undefined,
+      date: sp.get("date") ?? undefined,
+      status: sp.get("status") ?? undefined,
+    });
+
+    const appointmentDate = normalizeAppointmentDate(query.date);
+    const dateStr = toAppointmentDateString(appointmentDate);
+    const dayOfWeek = getDhakaDayOfWeek(appointmentDate);
+
+    const branch = await prisma.branch.findUnique({
+      where: { id: query.branchId },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+        isActive: true,
+        dailyTokenLimit: true,
+        avgConsultMins: true,
+        schedules: {
+          where: { dayOfWeek },
+          take: 1,
+        },
+      },
+    });
+
+    if (!branch) {
+      throw new ApiError("NOT_FOUND", "Branch not found.", 404);
+    }
+
+    const baseWhere = {
+      branchId: query.branchId,
+      appointmentDate,
+    };
+
+    const [tokens, statusGroups, visitTypeGroups] = await Promise.all([
+      prisma.token.findMany({
+        where: {
+          ...baseWhere,
+          ...(query.status ? { status: query.status } : {}),
+        },
+        select: {
+          ...tokenDetailSelect,
+          prescription: {
+            select: {
+              id: true,
+              prescriptionCode: true,
+              isLocked: true,
+            },
+          },
+        },
+        orderBy: { tokenNumber: "asc" },
+      }),
+      prisma.token.groupBy({
+        by: ["status"],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
+      prisma.token.groupBy({
+        by: ["visitType"],
+        where: {
+          ...baseWhere,
+          status: { not: "FAILED" },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const statusCounts: Record<TokenStatus, number> = {
+      UPCOMING: 0,
+      IN_ROOM: 0,
+      CHECKED: 0,
+      ABSENT: 0,
+      FAILED: 0,
+    };
+    for (const row of statusGroups) {
+      statusCounts[row.status] = row._count._all;
+    }
+
+    const visitCounts: Record<VisitType, number> = {
+      NEW: 0,
+      OLD: 0,
+    };
+    for (const row of visitTypeGroups) {
+      visitCounts[row.visitType] = row._count._all;
+    }
+
+    const bookedCount =
+      statusCounts.UPCOMING +
+      statusCounts.IN_ROOM +
+      statusCounts.CHECKED +
+      statusCounts.ABSENT;
+    const remainingTokens = Math.max(branch.dailyTokenLimit - bookedCount, 0);
+    const inRoomToken = tokens.find((t) => t.status === "IN_ROOM") ?? null;
+
+    return apiSuccess(tokens, {
+      meta: {
+        branchId: branch.id,
+        branchName: branch.name,
+        date: dateStr,
+        dayOfWeek,
+        scheduleForDate: branch.schedules[0] ?? null,
+        dailyTokenLimit: branch.dailyTokenLimit,
+        bookedCount,
+        remainingTokens,
+        currentlyServingTokenNumber: inRoomToken?.tokenNumber ?? null,
+        counts: {
+          upcoming: statusCounts.UPCOMING,
+          inRoom: statusCounts.IN_ROOM,
+          checked: statusCounts.CHECKED,
+          absent: statusCounts.ABSENT,
+          failed: statusCounts.FAILED,
+          newCount: visitCounts.NEW,
+          oldCount: visitCounts.OLD,
+        },
+      },
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
