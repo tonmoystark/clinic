@@ -56,7 +56,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `GET /api/patients/[id]` & `PATCH /api/patients/[id]` (`DOCTOR_ADMIN` direct edit)
    - `GET /api/patients/edit-requests` & `POST /api/patients/edit-requests` (`EMPLOYEE` request)
    - `PATCH /api/patients/edit-requests/[id]/review` (`DOCTOR_ADMIN` approve/reject + merge `proposedData`)
-4. **Module D — Core Token Engine (Highest Priority):**
+4. **Module D — Core Token Engine (Highest Priority):** *(Completed)*
    - `POST /api/tokens` (Atomic `$transaction`, daily cap check, `NEW`/`OLD` check, `P2002` retry, Pusher broadcast)
    - `GET /api/tokens` (Staff full view) & `GET /api/tokens/queue` (Patient PII-masked view) & `GET /api/tokens/stats`
    - `PATCH /api/tokens/[id]/status` (Status transitions + Pusher broadcast + audit log)
