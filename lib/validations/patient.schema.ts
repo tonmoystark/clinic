@@ -44,6 +44,15 @@ export const updatePatientSchema = z
     message: "At least one patient field must be provided for update.",
   });
 
+export const createSelfPatientSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name is required.").max(120),
+  phone: phoneSchema,
+  age: z.coerce.number().int().min(0, "Age cannot be negative.").max(130),
+  gender: genderSchema,
+  bloodGroup: bloodGroupSchema.nullable().optional(),
+  address: z.string().trim().max(300).nullable().optional(),
+});
+
 export const updateSelfPatientSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
@@ -78,6 +87,7 @@ export const patientSearchQuerySchema = z.object({
 });
 
 export type CreateWalkInPatientInput = z.infer<typeof createWalkInPatientSchema>;
+export type CreateSelfPatientInput = z.infer<typeof createSelfPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
 export type UpdateSelfPatientInput = z.infer<typeof updateSelfPatientSchema>;
 export type CreateEditRequestInput = z.infer<typeof createEditRequestSchema>;
