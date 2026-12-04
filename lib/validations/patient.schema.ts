@@ -86,6 +86,13 @@ export const patientSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const editRequestQuerySchema = z.object({
+  status: editRequestStatusSchema.optional(),
+  patientId: idSchema.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export type CreateWalkInPatientInput = z.infer<typeof createWalkInPatientSchema>;
 export type CreateSelfPatientInput = z.infer<typeof createSelfPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;

@@ -50,7 +50,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
 2. **Module B — Employees:** *(Completed)*
    - `GET /api/employees` & `POST /api/employees`
    - `PATCH /api/employees/[id]/status` (Approve `ACTIVE` or Suspend `SUSPENDED` + set `User.banned = true` + write `AuditLog`)
-3. **Module C — Patients & Supervised Edit Requests:**
+3. **Module C — Patients & Supervised Edit Requests:** *(Completed)*
    - `GET /api/patients` & `POST /api/patients` (Walk-in profile creation with auto-generated `PT-2026-XXXX`)
    - `GET /api/patients/me` & `PATCH /api/patients/me`
    - `GET /api/patients/[id]` & `PATCH /api/patients/[id]` (`DOCTOR_ADMIN` direct edit)
