@@ -122,7 +122,7 @@ Build the patient-facing onboarding, booking, live queue, prescriptions, and rep
 ### Phase 7: Consultation Workspace, A4 Rx Print, Approvals & Audit Logs (`DOCTOR_ADMIN`)
 Complete the doctor's clinical and governance workflows:
 
-- [ ] **`components/prescriptions/PrescriptionBuilder.tsx`**
+- [x] **`components/prescriptions/PrescriptionBuilder.tsx`**
   - Vitals bar (`BP`, `Pulse`, `Temp`, `Weight`, `Height`, `SpO2`).
   - Symptoms, Diagnosis, Recommended Tests tag input, Advice, Follow-up date picker.
   - Dynamic Medicine rows with one-click dosage/meal/duration chips (`1+0+1`, `1+1+1`, `0+0+1`, `After Meal / খাবারের পর`, `Before Meal / খাবারের আগে`, `7 Days`, `15 Days`, `Continue`) and reorder/remove controls.
