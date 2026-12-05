@@ -63,7 +63,7 @@ Build all query and mutation hooks once so UI components stay clean and declarat
 Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents: true`), and the persistent layout shell:
 
 - [x] **Upgrade `lib/require-auth.ts`** — Load fresh `User` (`role`, `banned`, `employeeProfile.status`, `patientProfile`) from Prisma, add `requireRole(allowedRoles)` and `getRoleHomePath(role)` (`DOCTOR_ADMIN` → `/doctor`, `EMPLOYEE` → `/employee`, `PATIENT` → `/patient`).
-- [ ] **Update `app/dashboard/page.tsx`** — Redirect authenticated users straight to their role home (or `/pending-approval` if `EMPLOYEE` is `PENDING`; show suspended screen if `banned === true`).
+- [x] **Update `app/dashboard/page.tsx`** — Redirect authenticated users straight to their role home (or `/pending-approval` if `EMPLOYEE` is `PENDING`; show suspended screen if `banned === true`).
 - [ ] **Create `app/pending-approval/page.tsx`** — Clean holding page for unapproved `EMPLOYEE` accounts with `<LogoutButton />`.
 - [ ] **Create Role Layouts (with `<Suspense>` guards):**
   - `app/(dashboard)/layout.tsx` — Authenticated shell mounting `AppSidebar`, `TopHeader`, `LiveQueueSyncProvider`, and `PatientSearchCommand`.
