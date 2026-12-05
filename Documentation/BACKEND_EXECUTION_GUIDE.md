@@ -61,7 +61,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `GET /api/tokens` (Staff full view) & `GET /api/tokens/queue` (Patient PII-masked view) & `GET /api/tokens/stats`
    - `PATCH /api/tokens/[id]/status` (Status transitions + Pusher broadcast + audit log)
    - `PATCH /api/tokens/[id]/shift-branch` (Atomic cross-branch transfer + dual Pusher emit)
-5. **Module E — Prescriptions & Diagnostic Reports:**
+5. **Module E — Prescriptions & Diagnostic Reports:** *(Completed)*
    - `POST /api/prescriptions` & `GET /api/prescriptions`
    - `GET /api/prescriptions/[id]` & `PATCH /api/prescriptions/[id]` (Enforce `isLocked` check)
    - `POST /api/reports/sign-upload` & `GET /api/reports` & `POST /api/reports`

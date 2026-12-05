@@ -31,5 +31,14 @@ export const saveReportSchema = z.object({
   doctorNotes: z.string().trim().max(2000).nullable().optional(),
 });
 
+export const reportQuerySchema = z.object({
+  patientId: idSchema.optional(),
+  reportType: reportTypeSchema.optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export type SignReportInput = z.infer<typeof signReportSchema>;
 export type SaveReportInput = z.infer<typeof saveReportSchema>;
+export type ReportQueryInput = z.infer<typeof reportQuerySchema>;
