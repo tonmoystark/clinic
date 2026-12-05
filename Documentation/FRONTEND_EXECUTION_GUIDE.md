@@ -114,7 +114,7 @@ Build the patient-facing onboarding, booking, live queue, prescriptions, and rep
 - [x] **`app/(dashboard)/patient/profile/page.tsx`** — Consumes `GET /api/patients/me`; renders first-time profile setup (`createSelfPatientSchema`) when `profile === null` or demographic edit form (`updateSelfPatientSchema`) via `PATCH /api/patients/me`.
 - [x] **`app/(dashboard)/patient/page.tsx`** — Onboarding banner if `!meta.profileCompleted`, Hero Active Token Card (`Your Token`, `Currently Inside`, `Patients Ahead`, `Estimated Turn`, branch address), Quick Book CTA, and live `MaskedQueueBoard`.
 - [x] **`app/(dashboard)/patient/book/page.tsx`** — Step-by-step flow: Select Branch → Pick Date (disabling closed weekdays where `BranchSchedule.isActive === false` and past dates) → Show remaining tokens → Optional chief complaint → Confirm (`POST /api/tokens`).
-- [ ] **`app/(dashboard)/patient/prescriptions/page.tsx`** — Patient's digital prescription history (`GET /api/prescriptions`) + A4 Print Sheet modal (`GET /api/prescriptions/[id]` + `react-to-print`).
+- [x] **`app/(dashboard)/patient/prescriptions/page.tsx`** — Patient's digital prescription history (`GET /api/prescriptions`) + A4 Print Sheet modal (`GET /api/prescriptions/[id]` + `react-to-print`).
 - [ ] **`app/(dashboard)/patient/reports/page.tsx`** — `components/reports/ReportUploadDropzone.tsx` (drag-and-drop PDF/image, upload progress bar, `useUploadReport()` mutation) + filterable report gallery (`LAB`, `IMAGING`, `PREVIOUS_RX`) with PDF/image preview modal.
 
 ---
@@ -128,7 +128,7 @@ Complete the doctor's clinical and governance workflows:
   - Dynamic Medicine rows with one-click dosage/meal/duration chips (`1+0+1`, `1+1+1`, `0+0+1`, `After Meal / খাবারের পর`, `Before Meal / খাবারের আগে`, `7 Days`, `15 Days`, `Continue`) and reorder/remove controls.
   - Auto-saves unsaved edits to Zustand `prescriptionDrafts[tokenId]` and clears on submit.
   - Enforces & displays `effectiveIsLocked` / 24-hour `autoLockAt` lock status + **"Save & Lock"** button.
-- [ ] **`components/prescriptions/PrescriptionPrintA4.tsx`** — Clean A4 print-only clinical letterhead (chamber branch info, `RX-YYYY-XXXXX`, patient demographics, vitals, diagnosis, English medicine table for pharmacy safety, tests, advice, follow-up) triggered via `react-to-print`.
+- [x] **`components/prescriptions/PrescriptionPrintA4.tsx`** — Clean A4 print-only clinical letterhead (chamber branch info, `RX-YYYY-XXXXX`, patient demographics, vitals, diagnosis, English medicine table for pharmacy safety, tests, advice, follow-up) triggered via `react-to-print`.
 - [ ] **`app/(dashboard)/doctor/consult/[tokenId]/page.tsx`** — 40/60 split-screen workspace: Left panel loads patient dossier, chronic allergy alert banner, past prescriptions timeline, and Cloudinary report previews (`GET /api/patients/[id]`); Right panel mounts `PrescriptionBuilder` + one-click **Save & Print A4** + **Mark Checked** (`PATCH /api/tokens/[id]/status`).
 - [ ] **`app/(dashboard)/doctor/patients/page.tsx` & `app/(dashboard)/doctor/patients/[id]/page.tsx`** — Full patient directory + direct demographic edit dialog (`PATCH /api/patients/[id]`) + Doctor report upload (`ReportUploadDropzone`).
 - [ ] **`app/(dashboard)/doctor/edit-requests/page.tsx` & `components/patients/EditDiffReviewCard.tsx`** — Pending/Approved/Rejected tabs (`meta.counts`), side-by-side **Current vs. Proposed** diff table, employee reason, optional `reviewNote`, and **Approve / Reject** actions (`PATCH /api/patients/edit-requests/[id]/review`).
