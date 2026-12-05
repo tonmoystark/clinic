@@ -23,24 +23,24 @@ Never build feature pages before the shared data layer, state store, and role-pr
 ### Phase 1: Foundation, Theme, Fonts & Client Infrastructure
 Install packages and set up client-only infrastructure before writing hooks or pages:
 
-- [ ] **Install Frontend Packages:**
+- [x] **Install Frontend Packages:**
   ```bash
   npm install @tanstack/react-query @tanstack/react-query-devtools zustand pusher-js react-hook-form @hookform/resolvers react-to-print
   ```
   *(Note: `shadcn/ui` primitives, `lucide-react`, `date-fns`, `zod`, and Base UI `components/ui/toast.tsx` are already installed.)*
-- [ ] **Clinical Visual Theme & Typography (`app/globals.css`, `app/layout.tsx`):**
+- [x] **Clinical Visual Theme & Typography (`app/globals.css`, `app/layout.tsx`):**
   - Load `Plus Jakarta Sans` (English) and `Hind Siliguri` (Bangla) via `next/font/google` in `app/layout.tsx`.
   - Tune semantic CSS tokens in `app/globals.css` to the "Calm Medical Precision" palette (Deep Clinical Teal `#0F766E` primary, Soft Alabaster `#F8FAFC` canvas, crisp `#FFFFFF` cards, `1px` `#E2E8F0` borders, Bangla `line-height: 1.65`).
-- [ ] **`lib/api-client.ts`** — Typed `apiFetch<T, M>(url, options)` wrapper over `fetch` (with `credentials: "include"`) that unwraps `{ success: true, data, meta }` and throws a typed `ApiClientError(code, message, status, details)` on `{ success: false, error }`.
-- [ ] **`lib/i18n.ts`** — Lightweight bilingual (`en` | `bn`) dictionary helper + `formatNumber(value, locale)` using `new Intl.NumberFormat("bn-BD")` for token numbers and KPIs.
-- [ ] **`lib/pusher-client.ts`** — Singleton browser `pusherClient` factory using `NEXT_PUBLIC_PUSHER_KEY` & `NEXT_PUBLIC_PUSHER_CLUSTER` (gracefully returns `null` when env vars are empty so local dev never crashes).
-- [ ] **`stores/use-app-store.ts`** — Persisted Zustand store containing **UI-only state** (never API data):
+- [x] **`lib/api-client.ts`** — Typed `apiFetch<T, M>(url, options)` wrapper over `fetch` (with `credentials: "include"`) that unwraps `{ success: true, data, meta }` and throws a typed `ApiClientError(code, message, status, details)` on `{ success: false, error }`.
+- [x] **`lib/i18n.ts`** — Lightweight bilingual (`en` | `bn`) dictionary helper + `formatNumber(value, locale)` using `new Intl.NumberFormat("bn-BD")` for token numbers and KPIs.
+- [x] **`lib/pusher-client.ts`** — Singleton browser `pusherClient` factory using `NEXT_PUBLIC_PUSHER_KEY` & `NEXT_PUBLIC_PUSHER_CLUSTER` (gracefully returns `null` when env vars are empty so local dev never crashes).
+- [x] **`stores/use-app-store.ts`** — Persisted Zustand store containing **UI-only state** (never API data):
   - `activeBranchId: string | null`
   - `activeDate: string` (`YYYY-MM-DD`, initialized to today in `Asia/Dhaka`)
   - `locale: "en" | "bn"`
   - `soundEnabled: boolean` (optional chime on `IN_ROOM`)
   - `prescriptionDrafts: Record<string, DraftRxPayload>` (keyed by `tokenId`)
-- [ ] **`components/providers/QueryProvider.tsx`** — Wraps app in `QueryClientProvider` (with sensible `staleTime`, `retry: 1`, and dev-only `ReactQueryDevtools`) and mounts inside `app/layout.tsx`.
+- [x] **`components/providers/QueryProvider.tsx`** — Wraps app in `QueryClientProvider` (with sensible `staleTime`, `retry: 1`, and dev-only `ReactQueryDevtools`) and mounts inside `app/layout.tsx`.
 
 ---
 
