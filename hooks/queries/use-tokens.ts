@@ -44,8 +44,9 @@ export function usePublicQueue(options: {
   date: string;
   status?: TokenStatus;
   enabled?: boolean;
+  refetchInterval?: number | false;
 }) {
-  const { branchId, date, status, enabled = true } = options;
+  const { branchId, date, status, enabled = true, refetchInterval } = options;
 
   return useQuery({
     queryKey: queryKeys.publicQueue(branchId ?? "", date, status),
@@ -58,6 +59,7 @@ export function usePublicQueue(options: {
         },
       }),
     enabled: Boolean(branchId) && Boolean(date) && enabled,
+    refetchInterval,
   });
 }
 
