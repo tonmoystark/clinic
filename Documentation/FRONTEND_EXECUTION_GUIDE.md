@@ -111,7 +111,7 @@ Build the highest-priority real-time queue workspace shared between `DOCTOR_ADMI
 ### Phase 6: Patient Self-Service Portal (`PATIENT`)
 Build the patient-facing onboarding, booking, live queue, prescriptions, and report upload experience:
 
-- [ ] **`app/(dashboard)/patient/profile/page.tsx`** — Consumes `GET /api/patients/me`; renders first-time profile setup (`createSelfPatientSchema`) when `profile === null` or demographic edit form (`updateSelfPatientSchema`) via `PATCH /api/patients/me`.
+- [x] **`app/(dashboard)/patient/profile/page.tsx`** — Consumes `GET /api/patients/me`; renders first-time profile setup (`createSelfPatientSchema`) when `profile === null` or demographic edit form (`updateSelfPatientSchema`) via `PATCH /api/patients/me`.
 - [ ] **`app/(dashboard)/patient/page.tsx`** — Onboarding banner if `!meta.profileCompleted`, Hero Active Token Card (`Your Token`, `Currently Inside`, `Patients Ahead`, `Estimated Turn`, branch address), Quick Book CTA, and live `MaskedQueueBoard`.
 - [ ] **`app/(dashboard)/patient/book/page.tsx`** — Step-by-step flow: Select Branch → Pick Date (disabling closed weekdays where `BranchSchedule.isActive === false` and past dates) → Show remaining tokens → Optional chief complaint → Confirm (`POST /api/tokens`).
 - [ ] **`app/(dashboard)/patient/prescriptions/page.tsx`** — Patient's digital prescription history (`GET /api/prescriptions`) + A4 Print Sheet modal (`GET /api/prescriptions/[id]` + `react-to-print`).
