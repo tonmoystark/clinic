@@ -65,5 +65,5 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `POST /api/prescriptions` & `GET /api/prescriptions`
    - `GET /api/prescriptions/[id]` & `PATCH /api/prescriptions/[id]` (Enforce `isLocked` check)
    - `POST /api/reports/sign-upload` & `GET /api/reports` & `POST /api/reports`
-6. **Module F — Audit Logs:**
+6. **Module F — Audit Logs:** *(Completed)*
    - `GET /api/audit-logs` (`DOCTOR_ADMIN` paginated viewer)
