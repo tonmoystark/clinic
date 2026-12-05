@@ -27,7 +27,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
+import Loader from "@/components/Loader";
 import { VisitTypeBadge } from "@/components/tokens/TokenStatusBadge";
 import { toast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api-client";
@@ -50,11 +50,11 @@ export default function PatientProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
-      </div>
+      <Loader
+        label={
+          locale === "bn" ? "প্রোফাইল লোড হচ্ছে..." : "Loading your profile..."
+        }
+      />
     );
   }
 

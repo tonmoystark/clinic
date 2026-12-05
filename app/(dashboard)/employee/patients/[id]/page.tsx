@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import Loader from "@/components/Loader";
 import {
   TokenStatusBadge,
   VisitTypeBadge,
@@ -57,13 +57,7 @@ export default function EmployeePatientDossierPage() {
   const meta = patientRes?.meta;
 
   if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
-      </div>
-    );
+    return <Loader label="Loading patient dossier..." />;
   }
 
   if (isError || !patient) {

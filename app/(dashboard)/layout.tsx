@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireActiveAuth } from "@/lib/require-auth";
 import { DashboardShell } from "@/components/layout/DashboardShell";
+import Loader from "@/components/Loader";
 
 async function AuthenticatedShell({
   children,
@@ -26,21 +27,13 @@ async function AuthenticatedShell({
   );
 }
 
-function DashboardShellSkeleton() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-      Loading workspace...
-    </div>
-  );
-}
-
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<DashboardShellSkeleton />}>
+    <Suspense fallback={<Loader fullScreen label="Loading workspace..." />}>
       <AuthenticatedShell>{children}</AuthenticatedShell>
     </Suspense>
   );

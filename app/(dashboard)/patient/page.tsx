@@ -22,7 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import Loader from "@/components/Loader";
 import { MaskedQueueBoard } from "@/components/tokens/MaskedQueueBoard";
 import { TokenStatusBadge } from "@/components/tokens/TokenStatusBadge";
 import { usePatientMe, usePublicQueue } from "@/hooks/queries";
@@ -71,11 +71,13 @@ export default function PatientDashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-52" />
-        <Skeleton className="h-44 w-full rounded-2xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      </div>
+      <Loader
+        label={
+          locale === "bn"
+            ? "আপনার ড্যাশবোর্ড লোড হচ্ছে..."
+            : "Loading your patient dashboard..."
+        }
+      />
     );
   }
 

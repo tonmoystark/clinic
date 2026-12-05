@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireActiveAuth } from "@/lib/require-auth";
 import { QueueDisplayBoard } from "@/components/tokens/QueueDisplayBoard";
+import Loader from "@/components/Loader";
 
 async function QueueDisplayGate({
   params,
@@ -21,9 +22,11 @@ export default function QueueDisplayPage({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
-          Loading Waiting Room Display...
-        </div>
+        <Loader
+          fullScreen
+          label="Loading Waiting Room Display..."
+          className="bg-slate-950 text-slate-300"
+        />
       }
     >
       <QueueDisplayGate params={params} />

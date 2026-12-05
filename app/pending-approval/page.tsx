@@ -8,6 +8,7 @@ import {
   requireAuth,
 } from "@/lib/require-auth";
 import { LogoutButton } from "@/components/LogoutButton";
+import Loader from "@/components/Loader";
 import {
   Card,
   CardContent,
@@ -81,11 +82,7 @@ async function PendingApprovalContent() {
 export default function PendingApprovalPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-          Checking account status...
-        </div>
-      }
+      fallback={<Loader fullScreen label="Checking account status..." />}
     >
       <PendingApprovalContent />
     </Suspense>

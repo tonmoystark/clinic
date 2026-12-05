@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireRole } from "@/lib/require-auth";
+import Loader from "@/components/Loader";
 
 async function EmployeeGuard({ children }: { children: React.ReactNode }) {
   await requireRole(["EMPLOYEE"]);
@@ -12,7 +13,7 @@ export default function EmployeeLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Loader label="Loading staff workspace..." />}>
       <EmployeeGuard>{children}</EmployeeGuard>
     </Suspense>
   );
