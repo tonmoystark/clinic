@@ -64,17 +64,17 @@ Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents
 
 - [x] **Upgrade `lib/require-auth.ts`** — Load fresh `User` (`role`, `banned`, `employeeProfile.status`, `patientProfile`) from Prisma, add `requireRole(allowedRoles)` and `getRoleHomePath(role)` (`DOCTOR_ADMIN` → `/doctor`, `EMPLOYEE` → `/employee`, `PATIENT` → `/patient`).
 - [x] **Update `app/dashboard/page.tsx`** — Redirect authenticated users straight to their role home (or `/pending-approval` if `EMPLOYEE` is `PENDING`; show suspended screen if `banned === true`).
-- [ ] **Create `app/pending-approval/page.tsx`** — Clean holding page for unapproved `EMPLOYEE` accounts with `<LogoutButton />`.
-- [ ] **Create Role Layouts (with `<Suspense>` guards):**
+- [x] **Create `app/pending-approval/page.tsx`** — Clean holding page for unapproved `EMPLOYEE` accounts with `<LogoutButton />`.
+- [x] **Create Role Layouts (with `<Suspense>` guards):**
   - `app/(dashboard)/layout.tsx` — Authenticated shell mounting `AppSidebar`, `TopHeader`, `LiveQueueSyncProvider`, and `PatientSearchCommand`.
   - `app/(dashboard)/doctor/layout.tsx` — Enforces `DOCTOR_ADMIN` only.
   - `app/(dashboard)/employee/layout.tsx` — Enforces active `EMPLOYEE` only.
   - `app/(dashboard)/patient/layout.tsx` — Enforces `PATIENT` only.
-- [ ] **Shared Layout Components (`components/layout/`):**
+- [x] **Shared Layout Components (`components/layout/`):**
   - `AppSidebar.tsx` — Role-filtered navigation links + active route highlight + mobile drawer.
   - `TopHeader.tsx` — Persistent Branch Switcher (`useBranches` + auto-select first active branch in Zustand), Date Picker, Language Toggle (`EN` / `বাংলা`), `Ctrl+K` quick-search trigger (staff/doctor only), and User Menu with `<LogoutButton />`.
   - `LiveQueueSyncProvider.tsx` — Mounts `useLiveQueueSync(activeBranchId, activeDate)` globally for `(dashboard)`.
-- [ ] **`components/patients/PatientSearchCommand.tsx`** — Global `Ctrl+K` / `Cmd+K` shadcn `<Command />` palette searching `GET /api/patients?search=...` by name, phone, or `PT-YYYY-XXXX` code and jumping straight to the patient dossier.
+- [x] **`components/patients/PatientSearchCommand.tsx`** — Global `Ctrl+K` / `Cmd+K` shadcn `<Command />` palette searching `GET /api/patients?search=...` by name, phone, or `PT-YYYY-XXXX` code and jumping straight to the patient dossier.
 
 ---
 
