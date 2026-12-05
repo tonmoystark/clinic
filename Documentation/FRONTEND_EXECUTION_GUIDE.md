@@ -47,15 +47,15 @@ Install packages and set up client-only infrastructure before writing hooks or p
 ### Phase 2: Layer 5 — TanStack Query Hooks & Real-Time Sync (`hooks/`)
 Build all query and mutation hooks once so UI components stay clean and declarative:
 
-- [ ] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`).
-- [ ] **`hooks/queries/use-branches.ts`** — `useBranches(date, includeInactive)`, `useBranchDetail(id, date)`, `useBranchSchedule(id)`, `useCreateBranch()`, `useUpdateBranch()`, `useUpsertBranchSchedule()`.
-- [ ] **`hooks/queries/use-employees.ts`** — `useEmployees(filters)`, `useCreateEmployee()`, `useUpdateEmployeeStatus()`.
-- [ ] **`hooks/queries/use-patients.ts`** — `usePatients(filters)`, `usePatientDetail(id)`, `usePatientMe()`, `useCreateWalkInPatient()`, `useUpdatePatientMe()`, `useUpdatePatient()`, `useEditRequests(filters)`, `useCreateEditRequest()`, `useReviewEditRequest()`.
-- [ ] **`hooks/queries/use-tokens.ts`** — `useTokens(branchId, date, status)`, `usePublicQueue(branchId, date)`, `useTokenStats(branchId, date)`, `useCreateToken()`, `useUpdateTokenStatus()`, `useShiftTokenBranch()`.
-- [ ] **`hooks/queries/use-prescriptions.ts`** — `usePrescriptions(filters)`, `usePrescriptionDetail(id)`, `useCreatePrescription()`, `useUpdatePrescription()`.
-- [ ] **`hooks/queries/use-reports.ts`** — `useReports(filters)` + `useUploadReport()` (3-step orchestrated mutation: `POST /api/reports/sign-upload` → direct XHR/fetch upload to Cloudinary with progress callback → `POST /api/reports`).
-- [ ] **`hooks/queries/use-audit-logs.ts`** — `useAuditLogs(filters)`.
-- [ ] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
+- [x] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`).
+- [x] **`hooks/queries/use-branches.ts`** — `useBranches(date, includeInactive)`, `useBranchDetail(id, date)`, `useBranchSchedule(id)`, `useCreateBranch()`, `useUpdateBranch()`, `useUpsertBranchSchedule()`.
+- [x] **`hooks/queries/use-employees.ts`** — `useEmployees(filters)`, `useCreateEmployee()`, `useUpdateEmployeeStatus()`.
+- [x] **`hooks/queries/use-patients.ts`** — `usePatients(filters)`, `usePatientDetail(id)`, `usePatientMe()`, `useCreateWalkInPatient()`, `useUpdatePatientMe()`, `useUpdatePatient()`, `useEditRequests(filters)`, `useCreateEditRequest()`, `useReviewEditRequest()`.
+- [x] **`hooks/queries/use-tokens.ts`** — `useTokens(branchId, date, status)`, `usePublicQueue(branchId, date)`, `useTokenStats(branchId, date)`, `useCreateToken()`, `useUpdateTokenStatus()`, `useShiftTokenBranch()`.
+- [x] **`hooks/queries/use-prescriptions.ts`** — `usePrescriptions(filters)`, `usePrescriptionDetail(id)`, `useCreatePrescription()`, `useUpdatePrescription()`.
+- [x] **`hooks/queries/use-reports.ts`** — `useReports(filters)` + `useUploadReport()` (3-step orchestrated mutation: `POST /api/reports/sign-upload` → direct XHR/fetch upload to Cloudinary with progress callback → `POST /api/reports`).
+- [x] **`hooks/queries/use-audit-logs.ts`** — `useAuditLogs(filters)`.
+- [x] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
 
 ---
 
