@@ -55,7 +55,16 @@ export const updatePrescriptionSchema = z
     message: "At least one prescription field must be provided for update.",
   });
 
+export const prescriptionQuerySchema = z.object({
+  patientId: idSchema.optional(),
+  branchId: idSchema.optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export type PrescriptionVitalsInput = z.infer<typeof prescriptionVitalsSchema>;
 export type PrescriptionMedicineInput = z.infer<typeof prescriptionMedicineSchema>;
 export type CreatePrescriptionInput = z.infer<typeof createPrescriptionSchema>;
 export type UpdatePrescriptionInput = z.infer<typeof updatePrescriptionSchema>;
+export type PrescriptionQueryInput = z.infer<typeof prescriptionQuerySchema>;
