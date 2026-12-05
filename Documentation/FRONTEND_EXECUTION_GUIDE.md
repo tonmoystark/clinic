@@ -85,7 +85,7 @@ Build the doctor's setup pages first so real branches, schedules, and staff exis
   - Displays branch cards with today's capacity bar (`bookedCount / dailyTokenLimit`, `remainingTokens`, `isOpenOnDate`, active staff count).
   - **Create / Edit Branch Dialog** (`createBranchSchema` / `updateBranchSchema` → `POST /api/branches`, `PATCH /api/branches/[id]`).
   - **7-Day Weekly Schedule Sheet/Dialog** (`Sun–Sat` active toggles + 24h `startTime`/`endTime` pickers + live estimated weekly capacity → `PUT /api/branches/[id]/schedule`).
-- [ ] **`app/(dashboard)/doctor/employees/page.tsx`**
+- [x] **`app/(dashboard)/doctor/employees/page.tsx`**
   - Status filter tabs (`All`, `Pending`, `Active`, `Suspended`) using `meta.counts` badges + branch filter & search.
   - **Add Employee Dialog** (`createEmployeeSchema` → `POST /api/employees`).
   - **Approve / Assign Branch Dialog** & **Suspend Confirmation Dialog** (warning about immediate Better-Auth session revocation → `PATCH /api/employees/[id]/status`).
