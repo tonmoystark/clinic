@@ -134,7 +134,6 @@
 }
 
 .ecg-loader {
-  --dasharray: 814;
   position: relative;
   width: 100%;
   max-width: 550px;
@@ -151,15 +150,16 @@
 }
 
 .ecg-loader svg path {
-  stroke-dasharray: var(--dasharray);
-  animation: ecgHeartRate 5s infinite linear forwards;
+  stroke-dasharray: 814px;
+  stroke-dashoffset: 814px;
+  animation: ecgHeartRate 3.5s infinite linear;
 }
 
 @keyframes ecgHeartRate {
   from {
-    stroke-dashoffset: var(--dasharray);
+    stroke-dashoffset: 814px;
   }
   to {
-    stroke-dashoffset: calc(var(--dasharray) * -1);
+    stroke-dashoffset: -814px;
   }
 }
