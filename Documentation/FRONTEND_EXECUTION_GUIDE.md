@@ -95,7 +95,7 @@ Build the doctor's setup pages first so real branches, schedules, and staff exis
 ### Phase 5: Live Token Desk, Walk-In Flow & Waiting Room Display
 Build the highest-priority real-time queue workspace shared between `DOCTOR_ADMIN` and `EMPLOYEE`:
 
-- [ ] **Shared Token Components (`components/tokens/`):**
+- [x] **Shared Token Components (`components/tokens/`):**
   - `TokenStatusBadge.tsx` — Semantic badges (`UPCOMING` with next-in-line pulse dot, `IN_ROOM`, `CHECKED`, `ABSENT`, `FAILED`) + `NEW`/`OLD` pill.
   - `StaffTokenTable.tsx` — Actionable queue table with status filters, highlighted `IN_ROOM` row ring, quick status transition buttons (`PATCH /api/tokens/[id]/status`), **Shift Branch** action, and Doctor-only **Consult** button.
   - `WalkInTokenModal.tsx` — Phone/name/code lookup (`GET /api/patients?search=...`); if found, calls `POST /api/tokens`; if new walk-in, chains `POST /api/patients` → `POST /api/tokens`.
