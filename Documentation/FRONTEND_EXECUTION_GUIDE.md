@@ -81,7 +81,7 @@ Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents
 ### Phase 4: Admin Setup — Branches, Schedules & Employees (`DOCTOR_ADMIN`)
 Build the doctor's setup pages first so real branches, schedules, and staff exist before testing live queues:
 
-- [ ] **`app/(dashboard)/doctor/branches/page.tsx`**
+- [x] **`app/(dashboard)/doctor/branches/page.tsx`**
   - Displays branch cards with today's capacity bar (`bookedCount / dailyTokenLimit`, `remainingTokens`, `isOpenOnDate`, active staff count).
   - **Create / Edit Branch Dialog** (`createBranchSchema` / `updateBranchSchema` → `POST /api/branches`, `PATCH /api/branches/[id]`).
   - **7-Day Weekly Schedule Sheet/Dialog** (`Sun–Sat` active toggles + 24h `startTime`/`endTime` pickers + live estimated weekly capacity → `PUT /api/branches/[id]/schedule`).
