@@ -132,7 +132,7 @@ Complete the doctor's clinical and governance workflows:
 - [x] **`app/(dashboard)/doctor/consult/[tokenId]/page.tsx`** — 40/60 split-screen workspace: Left panel loads patient dossier, chronic allergy alert banner, past prescriptions timeline, and Cloudinary report previews (`GET /api/patients/[id]`); Right panel mounts `PrescriptionBuilder` + one-click **Save & Print A4** + **Mark Checked** (`PATCH /api/tokens/[id]/status`).
 - [x] **`app/(dashboard)/doctor/patients/page.tsx` & `app/(dashboard)/doctor/patients/[id]/page.tsx`** — Full patient directory + direct demographic edit dialog (`PATCH /api/patients/[id]`) + Doctor report upload (`ReportUploadDropzone`).
 - [x] **`app/(dashboard)/doctor/edit-requests/page.tsx` & `components/patients/EditDiffReviewCard.tsx`** — Pending/Approved/Rejected tabs (`meta.counts`), side-by-side **Current vs. Proposed** diff table, employee reason, optional `reviewNote`, and **Approve / Reject** actions (`PATCH /api/patients/edit-requests/[id]/review`).
-- [ ] **`app/(dashboard)/doctor/audit-logs/page.tsx`** — Paginated compliance viewer (`GET /api/audit-logs`) with `actorRole`, `entityType`, `action`, and `Asia/Dhaka` date-range filters, summary KPI cards (`meta.summary`), and expandable JSON `beforeState` / `afterState` diff drawer.
+- [x] **`app/(dashboard)/doctor/audit-logs/page.tsx`** — Paginated compliance viewer (`GET /api/audit-logs`) with `actorRole`, `entityType`, `action`, and `Asia/Dhaka` date-range filters, summary KPI cards (`meta.summary`), and expandable JSON `beforeState` / `afterState` diff drawer.
 
 ---
 
