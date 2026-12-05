@@ -103,7 +103,7 @@ Build the highest-priority real-time queue workspace shared between `DOCTOR_ADMI
   - `MaskedQueueBoard.tsx` — Privacy-safe waiting room board rendering `GET /api/tokens/queue` (zero PII).
 - [x] **`app/(dashboard)/doctor/page.tsx`** — Daily KPI strip (`GET /api/tokens/stats`: Booked, Remaining, Checked, New vs. Old, Prescriptions Issued) + `StaffTokenTable` + Walk-In button.
 - [x] **`app/(dashboard)/employee/page.tsx`** — High-speed Reception Queue Board + KPI bar + `WalkInTokenModal` + `ShiftBranchModal`.
-- [ ] **`app/(dashboard)/employee/patients/page.tsx` & `app/(dashboard)/employee/patients/[id]/page.tsx`** — Patient search directory, read-only dossier & diagnostic reports viewer, plus `components/patients/EditRequestModal.tsx` (`POST /api/patients/edit-requests`) and own submitted request tracker.
+- [x] **`app/(dashboard)/employee/patients/page.tsx` & `app/(dashboard)/employee/patients/[id]/page.tsx`** — Patient search directory, read-only dossier & diagnostic reports viewer, plus `components/patients/EditRequestModal.tsx` (`POST /api/patients/edit-requests`) and own submitted request tracker.
 - [ ] **`app/queue-display/[branchId]/page.tsx`** — Full-screen Waiting Room TV/Kiosk display (authenticated session) showing large **"Now Serving: Token #XX"**, next 5 upcoming tokens, bilingual numerals, optional sound chime, and live Pusher updates via `useLiveQueueSync`.
 
 ---
