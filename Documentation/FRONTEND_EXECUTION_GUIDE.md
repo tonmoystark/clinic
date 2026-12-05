@@ -1,0 +1,145 @@
+# Frontend Execution & Implementation Guide
+**Project:** Multi-Branch Doctor Chamber & Live Token Management System  
+**Prerequisite Status:** Backend Phases 1–4 Complete (`app/api/**`), Auth (`/login`, `/signup`) & `components/ui/` Pre-Installed  
+**Target Architecture:** Next.js App Router (`app/**`) + TanStack Query v5 + Zustand + Pusher Client + shadcn/ui + `react-to-print` (No Server Actions)
+
+---
+
+## 1. Golden Rule of Build Order
+Never build feature pages before the shared data layer, state store, and role-protected layouts exist. Build from the **inside out** in 7 strict phases so every screen shares the same API client, TanStack Query keys, Pusher invalidation, bilingual helpers, and clinical design tokens:
+
+1. **Phase 1:** Packages, Clinical Theme, Fonts, Client Store & Core Client Infrastructure (`lib/`, `stores/`, `components/providers/`)
+2. **Phase 2 (Backend Layer 5):** Centralized Query Key Factory, TanStack Query Hooks & Real-Time Pusher Sync (`hooks/queries/`, `hooks/use-live-queue-sync.ts`)
+3. **Phase 3:** Role-Based `<Suspense>` Guards, Role Router & Shared Authenticated Shell (`lib/require-auth.ts`, `app/(dashboard)/layout.tsx`, `components/layout/`)
+4. **Phase 4:** Doctor Admin Setup — Branches, Weekly Schedules & Employees (`app/(dashboard)/doctor/branches`, `doctor/employees`)
+5. **Phase 5:** Live Token Engine UI, Walk-In Desk & Waiting Room TV Display (`doctor`, `employee`, `queue-display/[branchId]`)
+6. **Phase 6:** Patient Self-Service Portal (`patient`, `patient/book`, `patient/profile`, `patient/prescriptions`, `patient/reports`)
+7. **Phase 7:** Split-Screen Consultation, A4 Prescription Print, Supervised Edit Approvals & Audit Logs (`doctor/consult/[tokenId]`, `doctor/patients`, `doctor/edit-requests`, `doctor/audit-logs`)
+
+---
+
+## 2. Step-by-Step Execution Checklist
+
+### Phase 1: Foundation, Theme, Fonts & Client Infrastructure
+Install packages and set up client-only infrastructure before writing hooks or pages:
+
+- [ ] **Install Frontend Packages:**
+  ```bash
+  npm install @tanstack/react-query @tanstack/react-query-devtools zustand pusher-js react-hook-form @hookform/resolvers react-to-print
+  ```
+  *(Note: `shadcn/ui` primitives, `lucide-react`, `date-fns`, `zod`, and Base UI `components/ui/toast.tsx` are already installed.)*
+- [ ] **Clinical Visual Theme & Typography (`app/globals.css`, `app/layout.tsx`):**
+  - Load `Plus Jakarta Sans` (English) and `Hind Siliguri` (Bangla) via `next/font/google` in `app/layout.tsx`.
+  - Tune semantic CSS tokens in `app/globals.css` to the "Calm Medical Precision" palette (Deep Clinical Teal `#0F766E` primary, Soft Alabaster `#F8FAFC` canvas, crisp `#FFFFFF` cards, `1px` `#E2E8F0` borders, Bangla `line-height: 1.65`).
+- [ ] **`lib/api-client.ts`** — Typed `apiFetch<T, M>(url, options)` wrapper over `fetch` (with `credentials: "include"`) that unwraps `{ success: true, data, meta }` and throws a typed `ApiClientError(code, message, status, details)` on `{ success: false, error }`.
+- [ ] **`lib/i18n.ts`** — Lightweight bilingual (`en` | `bn`) dictionary helper + `formatNumber(value, locale)` using `new Intl.NumberFormat("bn-BD")` for token numbers and KPIs.
+- [ ] **`lib/pusher-client.ts`** — Singleton browser `pusherClient` factory using `NEXT_PUBLIC_PUSHER_KEY` & `NEXT_PUBLIC_PUSHER_CLUSTER` (gracefully returns `null` when env vars are empty so local dev never crashes).
+- [ ] **`stores/use-app-store.ts`** — Persisted Zustand store containing **UI-only state** (never API data):
+  - `activeBranchId: string | null`
+  - `activeDate: string` (`YYYY-MM-DD`, initialized to today in `Asia/Dhaka`)
+  - `locale: "en" | "bn"`
+  - `soundEnabled: boolean` (optional chime on `IN_ROOM`)
+  - `prescriptionDrafts: Record<string, DraftRxPayload>` (keyed by `tokenId`)
+- [ ] **`components/providers/QueryProvider.tsx`** — Wraps app in `QueryClientProvider` (with sensible `staleTime`, `retry: 1`, and dev-only `ReactQueryDevtools`) and mounts inside `app/layout.tsx`.
+
+---
+
+### Phase 2: Layer 5 — TanStack Query Hooks & Real-Time Sync (`hooks/`)
+Build all query and mutation hooks once so UI components stay clean and declarative:
+
+- [ ] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`).
+- [ ] **`hooks/queries/use-branches.ts`** — `useBranches(date, includeInactive)`, `useBranchDetail(id, date)`, `useBranchSchedule(id)`, `useCreateBranch()`, `useUpdateBranch()`, `useUpsertBranchSchedule()`.
+- [ ] **`hooks/queries/use-employees.ts`** — `useEmployees(filters)`, `useCreateEmployee()`, `useUpdateEmployeeStatus()`.
+- [ ] **`hooks/queries/use-patients.ts`** — `usePatients(filters)`, `usePatientDetail(id)`, `usePatientMe()`, `useCreateWalkInPatient()`, `useUpdatePatientMe()`, `useUpdatePatient()`, `useEditRequests(filters)`, `useCreateEditRequest()`, `useReviewEditRequest()`.
+- [ ] **`hooks/queries/use-tokens.ts`** — `useTokens(branchId, date, status)`, `usePublicQueue(branchId, date)`, `useTokenStats(branchId, date)`, `useCreateToken()`, `useUpdateTokenStatus()`, `useShiftTokenBranch()`.
+- [ ] **`hooks/queries/use-prescriptions.ts`** — `usePrescriptions(filters)`, `usePrescriptionDetail(id)`, `useCreatePrescription()`, `useUpdatePrescription()`.
+- [ ] **`hooks/queries/use-reports.ts`** — `useReports(filters)` + `useUploadReport()` (3-step orchestrated mutation: `POST /api/reports/sign-upload` → direct XHR/fetch upload to Cloudinary with progress callback → `POST /api/reports`).
+- [ ] **`hooks/queries/use-audit-logs.ts`** — `useAuditLogs(filters)`.
+- [ ] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
+
+---
+
+### Phase 3: Role Guards, Role Router & Shared App Shell
+Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents: true`), and the persistent layout shell:
+
+- [ ] **Upgrade `lib/require-auth.ts`** — Load fresh `User` (`role`, `banned`, `employeeProfile.status`, `patientProfile`) from Prisma, add `requireRole(allowedRoles)` and `getRoleHomePath(role)` (`DOCTOR_ADMIN` → `/doctor`, `EMPLOYEE` → `/employee`, `PATIENT` → `/patient`).
+- [ ] **Update `app/dashboard/page.tsx`** — Redirect authenticated users straight to their role home (or `/pending-approval` if `EMPLOYEE` is `PENDING`; show suspended screen if `banned === true`).
+- [ ] **Create `app/pending-approval/page.tsx`** — Clean holding page for unapproved `EMPLOYEE` accounts with `<LogoutButton />`.
+- [ ] **Create Role Layouts (with `<Suspense>` guards):**
+  - `app/(dashboard)/layout.tsx` — Authenticated shell mounting `AppSidebar`, `TopHeader`, `LiveQueueSyncProvider`, and `PatientSearchCommand`.
+  - `app/(dashboard)/doctor/layout.tsx` — Enforces `DOCTOR_ADMIN` only.
+  - `app/(dashboard)/employee/layout.tsx` — Enforces active `EMPLOYEE` only.
+  - `app/(dashboard)/patient/layout.tsx` — Enforces `PATIENT` only.
+- [ ] **Shared Layout Components (`components/layout/`):**
+  - `AppSidebar.tsx` — Role-filtered navigation links + active route highlight + mobile drawer.
+  - `TopHeader.tsx` — Persistent Branch Switcher (`useBranches` + auto-select first active branch in Zustand), Date Picker, Language Toggle (`EN` / `বাংলা`), `Ctrl+K` quick-search trigger (staff/doctor only), and User Menu with `<LogoutButton />`.
+  - `LiveQueueSyncProvider.tsx` — Mounts `useLiveQueueSync(activeBranchId, activeDate)` globally for `(dashboard)`.
+- [ ] **`components/patients/PatientSearchCommand.tsx`** — Global `Ctrl+K` / `Cmd+K` shadcn `<Command />` palette searching `GET /api/patients?search=...` by name, phone, or `PT-YYYY-XXXX` code and jumping straight to the patient dossier.
+
+---
+
+### Phase 4: Admin Setup — Branches, Schedules & Employees (`DOCTOR_ADMIN`)
+Build the doctor's setup pages first so real branches, schedules, and staff exist before testing live queues:
+
+- [ ] **`app/(dashboard)/doctor/branches/page.tsx`**
+  - Displays branch cards with today's capacity bar (`bookedCount / dailyTokenLimit`, `remainingTokens`, `isOpenOnDate`, active staff count).
+  - **Create / Edit Branch Dialog** (`createBranchSchema` / `updateBranchSchema` → `POST /api/branches`, `PATCH /api/branches/[id]`).
+  - **7-Day Weekly Schedule Sheet/Dialog** (`Sun–Sat` active toggles + 24h `startTime`/`endTime` pickers + live estimated weekly capacity → `PUT /api/branches/[id]/schedule`).
+- [ ] **`app/(dashboard)/doctor/employees/page.tsx`**
+  - Status filter tabs (`All`, `Pending`, `Active`, `Suspended`) using `meta.counts` badges + branch filter & search.
+  - **Add Employee Dialog** (`createEmployeeSchema` → `POST /api/employees`).
+  - **Approve / Assign Branch Dialog** & **Suspend Confirmation Dialog** (warning about immediate Better-Auth session revocation → `PATCH /api/employees/[id]/status`).
+
+---
+
+### Phase 5: Live Token Desk, Walk-In Flow & Waiting Room Display
+Build the highest-priority real-time queue workspace shared between `DOCTOR_ADMIN` and `EMPLOYEE`:
+
+- [ ] **Shared Token Components (`components/tokens/`):**
+  - `TokenStatusBadge.tsx` — Semantic badges (`UPCOMING` with next-in-line pulse dot, `IN_ROOM`, `CHECKED`, `ABSENT`, `FAILED`) + `NEW`/`OLD` pill.
+  - `StaffTokenTable.tsx` — Actionable queue table with status filters, highlighted `IN_ROOM` row ring, quick status transition buttons (`PATCH /api/tokens/[id]/status`), **Shift Branch** action, and Doctor-only **Consult** button.
+  - `WalkInTokenModal.tsx` — Phone/name/code lookup (`GET /api/patients?search=...`); if found, calls `POST /api/tokens`; if new walk-in, chains `POST /api/patients` → `POST /api/tokens`.
+  - `ShiftBranchModal.tsx` — Target branch & date selector showing live remaining capacity (`GET /api/branches?date=...`) before calling `PATCH /api/tokens/[id]/shift-branch`.
+  - `MaskedQueueBoard.tsx` — Privacy-safe waiting room board rendering `GET /api/tokens/queue` (zero PII).
+- [ ] **`app/(dashboard)/doctor/page.tsx`** — Daily KPI strip (`GET /api/tokens/stats`: Booked, Remaining, Checked, New vs. Old, Prescriptions Issued) + `StaffTokenTable` + Walk-In button.
+- [ ] **`app/(dashboard)/employee/page.tsx`** — High-speed Reception Queue Board + KPI bar + `WalkInTokenModal` + `ShiftBranchModal`.
+- [ ] **`app/(dashboard)/employee/patients/page.tsx` & `app/(dashboard)/employee/patients/[id]/page.tsx`** — Patient search directory, read-only dossier & diagnostic reports viewer, plus `components/patients/EditRequestModal.tsx` (`POST /api/patients/edit-requests`) and own submitted request tracker.
+- [ ] **`app/queue-display/[branchId]/page.tsx`** — Full-screen Waiting Room TV/Kiosk display (authenticated session) showing large **"Now Serving: Token #XX"**, next 5 upcoming tokens, bilingual numerals, optional sound chime, and live Pusher updates via `useLiveQueueSync`.
+
+---
+
+### Phase 6: Patient Self-Service Portal (`PATIENT`)
+Build the patient-facing onboarding, booking, live queue, prescriptions, and report upload experience:
+
+- [ ] **`app/(dashboard)/patient/profile/page.tsx`** — Consumes `GET /api/patients/me`; renders first-time profile setup (`createSelfPatientSchema`) when `profile === null` or demographic edit form (`updateSelfPatientSchema`) via `PATCH /api/patients/me`.
+- [ ] **`app/(dashboard)/patient/page.tsx`** — Onboarding banner if `!meta.profileCompleted`, Hero Active Token Card (`Your Token`, `Currently Inside`, `Patients Ahead`, `Estimated Turn`, branch address), Quick Book CTA, and live `MaskedQueueBoard`.
+- [ ] **`app/(dashboard)/patient/book/page.tsx`** — Step-by-step flow: Select Branch → Pick Date (disabling closed weekdays where `BranchSchedule.isActive === false` and past dates) → Show remaining tokens → Optional chief complaint → Confirm (`POST /api/tokens`).
+- [ ] **`app/(dashboard)/patient/prescriptions/page.tsx`** — Patient's digital prescription history (`GET /api/prescriptions`) + A4 Print Sheet modal (`GET /api/prescriptions/[id]` + `react-to-print`).
+- [ ] **`app/(dashboard)/patient/reports/page.tsx`** — `components/reports/ReportUploadDropzone.tsx` (drag-and-drop PDF/image, upload progress bar, `useUploadReport()` mutation) + filterable report gallery (`LAB`, `IMAGING`, `PREVIOUS_RX`) with PDF/image preview modal.
+
+---
+
+### Phase 7: Consultation Workspace, A4 Rx Print, Approvals & Audit Logs (`DOCTOR_ADMIN`)
+Complete the doctor's clinical and governance workflows:
+
+- [ ] **`components/prescriptions/PrescriptionBuilder.tsx`**
+  - Vitals bar (`BP`, `Pulse`, `Temp`, `Weight`, `Height`, `SpO2`).
+  - Symptoms, Diagnosis, Recommended Tests tag input, Advice, Follow-up date picker.
+  - Dynamic Medicine rows with one-click dosage/meal/duration chips (`1+0+1`, `1+1+1`, `0+0+1`, `After Meal / খাবারের পর`, `Before Meal / খাবারের আগে`, `7 Days`, `15 Days`, `Continue`) and reorder/remove controls.
+  - Auto-saves unsaved edits to Zustand `prescriptionDrafts[tokenId]` and clears on submit.
+  - Enforces & displays `effectiveIsLocked` / 24-hour `autoLockAt` lock status + **"Save & Lock"** button.
+- [ ] **`components/prescriptions/PrescriptionPrintA4.tsx`** — Clean A4 print-only clinical letterhead (chamber branch info, `RX-YYYY-XXXXX`, patient demographics, vitals, diagnosis, English medicine table for pharmacy safety, tests, advice, follow-up) triggered via `react-to-print`.
+- [ ] **`app/(dashboard)/doctor/consult/[tokenId]/page.tsx`** — 40/60 split-screen workspace: Left panel loads patient dossier, chronic allergy alert banner, past prescriptions timeline, and Cloudinary report previews (`GET /api/patients/[id]`); Right panel mounts `PrescriptionBuilder` + one-click **Save & Print A4** + **Mark Checked** (`PATCH /api/tokens/[id]/status`).
+- [ ] **`app/(dashboard)/doctor/patients/page.tsx` & `app/(dashboard)/doctor/patients/[id]/page.tsx`** — Full patient directory + direct demographic edit dialog (`PATCH /api/patients/[id]`) + Doctor report upload (`ReportUploadDropzone`).
+- [ ] **`app/(dashboard)/doctor/edit-requests/page.tsx` & `components/patients/EditDiffReviewCard.tsx`** — Pending/Approved/Rejected tabs (`meta.counts`), side-by-side **Current vs. Proposed** diff table, employee reason, optional `reviewNote`, and **Approve / Reject** actions (`PATCH /api/patients/edit-requests/[id]/review`).
+- [ ] **`app/(dashboard)/doctor/audit-logs/page.tsx`** — Paginated compliance viewer (`GET /api/audit-logs`) with `actorRole`, `entityType`, `action`, and `Asia/Dhaka` date-range filters, summary KPI cards (`meta.summary`), and expandable JSON `beforeState` / `afterState` diff drawer.
+
+---
+
+## 3. Quality & Verification Gate (Run After Each Phase)
+Before moving to the next phase, confirm:
+1. `npx tsc --noEmit` exits with **0 errors**.
+2. `npx eslint` passes with **0 errors and 0 warnings** on all new/modified files.
+3. **Role isolation check:** Verify `DOCTOR_ADMIN`, `EMPLOYEE`, and `PATIENT` cannot access each other's route groups and redirect cleanly.
+4. **Bilingual & responsive check:** Toggle `EN` ↔ `বাংলা` and test mobile (`375px`) + desktop (`1280px+`) layouts.
+5. **Real-time check (Phases 5+):** Open Doctor/Employee desk and Patient portal side-by-side in two browsers to confirm Pusher events invalidate queues live.
