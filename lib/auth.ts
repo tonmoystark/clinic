@@ -3,6 +3,10 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { sendEmail } from "@/lib/mailer";
+import {
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+} from "@/lib/email-templates";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -42,11 +46,10 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
+      const email = buildPasswordResetEmail({ name: user.name, url });
       void sendEmail({
         to: user.email,
-        subject: "Reset your password",
-        html: `Click <a href="${url}">here</a> to reset your password.`,
-        text: `Reset your password using this link: ${url}`,
+        ...email,
       });
     },
   },
@@ -54,11 +57,10 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     sendOnSignIn: true,
     sendVerificationEmail: async ({ user, url }) => {
+      const email = buildVerificationEmail({ name: user.name, url });
       void sendEmail({
         to: user.email,
-        subject: "Verify your email address",
-        html: `Click <a href="${url}">here</a> to verify your email.`,
-        text: `Verify your email using this link: ${url}`,
+        ...email,
       });
     },
   },
