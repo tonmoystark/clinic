@@ -1,13 +1,16 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { requireAuth } from "@/lib/require-auth";
+import {
+  getAuthenticatedRedirectPath,
+  requireAuth,
+} from "@/lib/require-auth";
 import Loader from "@/components/Loader";
 
 async function GuestGuard({ children }: { children: React.ReactNode }) {
   const session = await requireAuth();
 
   if (session) {
-    redirect("/dashboard");
+    redirect(getAuthenticatedRedirectPath(session.user));
   }
 
   return <>{children}</>;

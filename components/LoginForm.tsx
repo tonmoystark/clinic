@@ -40,7 +40,7 @@ export function LoginForm({
 
     setLoading(true);
     try {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         email,
         password,
       });
@@ -65,7 +65,19 @@ export function LoginForm({
         type: "success",
       });
 
-      router.replace("/dashboard");
+      const userRole = data?.user?.role;
+      const isBanned = Boolean(data?.user?.banned);
+      const destination = isBanned
+        ? "/pending-approval?status=suspended"
+        : userRole === "DOCTOR_ADMIN"
+          ? "/doctor"
+          : userRole === "EMPLOYEE"
+            ? "/employee"
+            : userRole === "PATIENT"
+              ? "/patient"
+              : "/dashboard";
+
+      router.replace(destination);
       router.refresh();
     } catch {
       const msg = "Something went wrong. Please try again.";

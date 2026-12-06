@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth-guard";
 import {
@@ -98,35 +98,52 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
         completedAt = null;
       }
 
-      const updated = await tx.token.update({
-        where: { id: tokenId },
-        data: {
-          status: input.status,
-          checkedInAt,
-          completedAt,
-        },
-        select: tokenDetailSelect,
-      });
+      const [updatedScalars] = await Promise.all([
+        tx.token.update({
+          where: { id: tokenId },
+          data: {
+            status: input.status,
+            checkedInAt,
+            completedAt,
+          },
+          select: {
+            status: true,
+            checkedInAt: true,
+            completedAt: true,
+            updatedAt: true,
+          },
+        }),
+        logAudit(tx, {
+          actorId: authResult.user.id,
+          actorRole: authResult.user.role,
+          action: "TOKEN_STATUS_CHANGED",
+          entityType: "Token",
+          entityId: existing.id,
+          beforeState: {
+            status: existing.status,
+            checkedInAt: existing.checkedInAt,
+            completedAt: existing.completedAt,
+          },
+          afterState: {
+            status: input.status,
+            checkedInAt,
+            completedAt,
+            reason: input.reason ?? null,
+          },
+          ipAddress: authResult.ipAddress,
+        }),
+      ]);
 
-      await logAudit(tx, {
-        actorId: authResult.user.id,
-        actorRole: authResult.user.role,
-        action: "TOKEN_STATUS_CHANGED",
-        entityType: "Token",
-        entityId: updated.id,
-        beforeState: {
-          status: existing.status,
-          checkedInAt: existing.checkedInAt,
-          completedAt: existing.completedAt,
-        },
-        afterState: {
-          status: updated.status,
-          checkedInAt: updated.checkedInAt,
-          completedAt: updated.completedAt,
-          reason: input.reason ?? null,
-        },
-        ipAddress: authResult.ipAddress,
-      });
+      const { prescription: _unusedPrescription, ...existingToken } = existing;
+      void _unusedPrescription;
+
+      const updated = {
+        ...existingToken,
+        status: updatedScalars.status,
+        checkedInAt: updatedScalars.checkedInAt,
+        completedAt: updatedScalars.completedAt,
+        updatedAt: updatedScalars.updatedAt,
+      };
 
       return {
         token: updated,
@@ -137,17 +154,19 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     });
 
     if (result.changed) {
-      await broadcastBranchEvent(
-        result.token.branchId,
-        result.dateStr,
-        "token:updated",
-        {
-          tokenId: result.token.id,
-          tokenNumber: result.token.tokenNumber,
-          previousStatus: result.previousStatus,
-          newStatus: result.token.status,
-        },
-      );
+      after(async () => {
+        await broadcastBranchEvent(
+          result.token.branchId,
+          result.dateStr,
+          "token:updated",
+          {
+            tokenId: result.token.id,
+            tokenNumber: result.token.tokenNumber,
+            previousStatus: result.previousStatus,
+            newStatus: result.token.status,
+          },
+        );
+      });
     }
 
     return apiSuccess(result.token, {
