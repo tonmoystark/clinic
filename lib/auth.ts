@@ -10,12 +10,22 @@ import {
   buildVerificationEmail,
 } from "@/lib/email-templates";
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   session: {
     cookieCache: {
       enabled: true,
       maxAge: 60,
+    },
+  },
+  socialProviders: {
+    google: {
+      enabled: Boolean(googleClientId && googleClientSecret),
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
     },
   },
   user: {

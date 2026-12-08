@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 
 export function LoginForm({
   className,
@@ -133,9 +134,11 @@ export function LoginForm({
                 <Button type="submit" disabled={loading}>
                   {loading ? "Logging in..." : "Login"}
                 </Button>
-                <Button variant="outline" type="button" disabled={loading}>
-                  Login with Google
-                </Button>
+                <GoogleAuthButton
+                  mode="signin"
+                  disabled={loading}
+                  onError={setErrorMsg}
+                />
                 <FieldDescription className="text-center">
                   Don&apos;t have an account?{" "}
                   <Link href="/signup">Sign up</Link>

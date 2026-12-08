@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 
 export default function SignupForm({
   className,
@@ -182,6 +183,11 @@ export default function SignupForm({
                 <Button type="submit" disabled={loading}>
                   {loading ? "Creating..." : "Create Account"}
                 </Button>
+                <GoogleAuthButton
+                  mode="signup"
+                  disabled={loading}
+                  onError={setErrorMsg}
+                />
                 <FieldDescription className="text-center">
                   Already have an account? <Link href="/login">Sign in</Link>
                 </FieldDescription>
