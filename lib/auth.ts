@@ -2,9 +2,11 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@/lib/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { emailOTP } from "better-auth/plugins";
 import { sendEmail } from "@/lib/mailer";
 import {
   buildPasswordResetEmail,
+  buildPasswordResetOtpEmail,
   buildVerificationEmail,
 } from "@/lib/email-templates";
 
@@ -64,5 +66,38 @@ export const auth = betterAuth({
       });
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 600,
+      allowedAttempts: 5,
+      storeOTP: "hashed",
+      overrideDefaultEmailVerification: false,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type === "forget-password") {
+          const message = buildPasswordResetOtpEmail({
+            otp,
+            expiresMinutes: 10,
+          });
+          void sendEmail({
+            to: email,
+            ...message,
+          });
+          return;
+        }
+
+        const fallback = buildPasswordResetOtpEmail({
+          otp,
+          expiresMinutes: 10,
+        });
+        void sendEmail({
+          to: email,
+          subject: `${otp} is your Shuvo Clinic verification code`,
+          html: fallback.html,
+          text: fallback.text,
+        });
+      },
+    }),
+    nextCookies(),
+  ],
 });

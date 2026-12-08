@@ -257,3 +257,114 @@ export function buildPasswordResetEmail(params: {
 
   return { subject, html, text };
 }
+
+export function buildPasswordResetOtpEmail(params: {
+  otp: string;
+  expiresMinutes?: number;
+}): { subject: string; html: string; text: string } {
+  const expiresMinutes = params.expiresMinutes ?? 10;
+  const safeOtp = escapeHtml(params.otp);
+  const year = new Date().getFullYear();
+
+  const subject = `${params.otp} is your Shuvo Clinic password reset code`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Password Reset Verification Code</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+      Use verification code ${safeOtp} to reset your Shuvo Clinic password. Valid for ${expiresMinutes} minutes.
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 20px rgba(15,23,42,0.06);">
+            <tr>
+              <td style="background-color:#0f766e;padding:28px 32px;">
+                <p style="margin:0 0 4px 0;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#99f6e4;">
+                  Password Security
+                </p>
+                <h1 style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;">
+                  Shuvo Clinic
+                </h1>
+                <p style="margin:4px 0 0 0;font-size:13px;color:#ccfbf1;">
+                  Multi-Branch Specialist Chamber &amp; Patient Portal
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:32px;">
+                <h2 style="margin:0 0 14px 0;font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-0.01em;">
+                  Your password reset verification code
+                </h2>
+                <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#334155;">
+                  We received a request to reset the password for your Shuvo Clinic account. Enter the 6-digit verification code below to set a new password:
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background-color:#f0fdfa;border:2px solid #0f766e;border-radius:12px;">
+                  <tr>
+                    <td align="center" style="padding:22px 16px;">
+                      <p style="margin:0 0 6px 0;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#0f766e;">
+                        Verification Code
+                      </p>
+                      <p style="margin:0;font-size:34px;font-weight:700;letter-spacing:0.32em;padding-left:0.32em;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;color:#0f172a;">
+                        ${safeOtp}
+                      </p>
+                      <p style="margin:10px 0 0 0;font-size:12px;color:#475569;">
+                        Expires in ${expiresMinutes} minutes
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#64748b;">
+                  For your security, never share this code with anyone — Shuvo Clinic staff will never ask for your verification code. If you did not request a password reset, you can safely ignore this email.
+                </p>
+
+                <p style="margin:20px 0 0 0;font-size:14px;line-height:1.6;color:#334155;">
+                  Warm regards,<br />
+                  <strong style="color:#0f172a;">The Shuvo Clinic Care Team</strong>
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 32px;text-align:center;">
+                <p style="margin:0 0 4px 0;font-size:12px;color:#64748b;">
+                  &copy; ${year} Shuvo Clinic. All rights reserved.
+                </p>
+                <p style="margin:0;font-size:11px;color:#94a3b8;">
+                  This is an automated security email from Shuvo Clinic. Please do not reply directly to this message.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const text = [
+    "Shuvo Clinic — Password Reset Verification Code",
+    "",
+    "We received a request to reset the password for your Shuvo Clinic account.",
+    "",
+    `Your 6-digit verification code is: ${params.otp}`,
+    "",
+    `This code expires in ${expiresMinutes} minutes. Never share this code with anyone.`,
+    "",
+    "If you did not request a password reset, you can safely ignore this email and your password will remain unchanged.",
+    "",
+    "Warm regards,",
+    "The Shuvo Clinic Care Team",
+  ].join("\n");
+
+  return { subject, html, text };
+}
