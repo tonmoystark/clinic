@@ -9,12 +9,20 @@ import {
   buildPasswordResetOtpEmail,
   buildVerificationEmail,
 } from "@/lib/email-templates";
+import { after } from "next/server";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  advanced: {
+  backgroundTasks: {
+    handler: (promise) => {
+      after(() => promise);
+    },
+  },
+},
   session: {
     cookieCache: {
       enabled: true,
@@ -59,7 +67,7 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
       const email = buildPasswordResetEmail({ name: user.name, url });
-      void sendEmail({
+      await sendEmail({
         to: user.email,
         ...email,
       });
@@ -70,7 +78,7 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     sendVerificationEmail: async ({ user, url }) => {
       const email = buildVerificationEmail({ name: user.name, url });
-      void sendEmail({
+      await sendEmail({
         to: user.email,
         ...email,
       });
@@ -89,7 +97,7 @@ export const auth = betterAuth({
             otp,
             expiresMinutes: 10,
           });
-          void sendEmail({
+          await sendEmail({
             to: email,
             ...message,
           });
@@ -100,7 +108,7 @@ export const auth = betterAuth({
           otp,
           expiresMinutes: 10,
         });
-        void sendEmail({
+        await sendEmail({
           to: email,
           subject: `${otp} is your Shuvo Clinic verification code`,
           html: fallback.html,
