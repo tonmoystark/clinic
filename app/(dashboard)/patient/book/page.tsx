@@ -7,6 +7,7 @@ import {
   CalendarIcon,
   CheckCircle2Icon,
   ClockIcon,
+  CoffeeIcon,
   MapPinIcon,
   PhoneIcon,
   TicketIcon,
@@ -29,7 +30,12 @@ import Loader from "@/components/Loader";
 import { toast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api-client";
 import { formatDhakaDateString } from "@/lib/date";
-import { formatNumber, formatTime12h, WEEKDAY_LABELS } from "@/lib/i18n";
+import {
+  formatNumber,
+  formatTime12h,
+  WEEKDAY_LABELS,
+  type Locale,
+} from "@/lib/i18n";
 import { useBranches, useCreateToken, usePatientMe } from "@/hooks/queries";
 import { useAppStore } from "@/stores/use-app-store";
 import { cn } from "@/lib/utils";
@@ -45,6 +51,28 @@ function localDateToYmd(date: Date): string {
 function ymdToLocalDate(ymd: string): Date {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d);
+}
+
+function getBookingErrorMessage(error: unknown, locale: Locale): string {
+  if (error instanceof ApiClientError) {
+    if (error.code === "LUNCH_BREAK_CONFLICT") {
+      return locale === "bn"
+        ? "এই সময়ে মধ্যাহ্ন বিরতি রয়েছে। অন্য একটি খোলা তারিখ নির্বাচন করে আবার চেষ্টা করুন।"
+        : "This consultation time conflicts with the lunch break. Choose another open date and try again.";
+    }
+
+    if (error.code === "CHAMBER_SLOTS_FULL") {
+      return locale === "bn"
+        ? "এই তারিখে চেম্বারের সময়ের মধ্যে আর কোনো পরামর্শের স্লট নেই। অন্য একটি খোলা তারিখ নির্বাচন করুন।"
+        : "No consultation slots remain within chamber hours on this date. Choose another open date.";
+    }
+
+    return error.message;
+  }
+
+  return locale === "bn"
+    ? "আপনার বুকিং সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।"
+    : "Could not complete your booking. Please try again.";
 }
 
 function findNextOpenDate(branch: BranchItem, fromYmd: string): string | null {
@@ -159,10 +187,7 @@ export default function PatientBookTokenPage() {
         type: "success",
       });
     } catch (error) {
-      const msg =
-        error instanceof ApiClientError
-          ? error.message
-          : "Could not complete your booking.";
+      const msg = getBookingErrorMessage(error, locale);
       setErrorMsg(msg);
       toast.add({
         title: "Booking failed",
@@ -337,6 +362,10 @@ export default function PatientBookTokenPage() {
               {branches.map((branch) => {
                 const isSelected = branch.id === effectiveBranchId;
                 const openDays = branch.schedules.filter((s) => s.isActive);
+                const lunchSchedules = openDays.filter(
+                  (schedule) =>
+                    schedule.lunchStartTime && schedule.lunchEndTime,
+                );
 
                 return (
                   <button
@@ -390,6 +419,35 @@ export default function PatientBookTokenPage() {
                         ))
                       )}
                     </div>
+
+                    {lunchSchedules.length > 0 && (
+                      <div className="space-y-1.5 border-t border-border/70 pt-2">
+                        <p className="flex items-center gap-1 text-[11px] font-medium text-amber-800">
+                          <CoffeeIcon className="size-3.5 shrink-0" />
+                          {locale === "bn"
+                            ? "মধ্যাহ্ন বিরতি:"
+                            : "Lunch breaks:"}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {lunchSchedules.map((schedule) => (
+                            <Badge
+                              key={schedule.dayOfWeek}
+                              variant="outline"
+                              className="border-amber-200 bg-amber-50 text-[10px] font-normal text-amber-900"
+                            >
+                              {WEEKDAY_LABELS[locale][schedule.dayOfWeek]}{" "}
+                              {formatTime12h(schedule.lunchStartTime, locale)}–
+                              {formatTime12h(schedule.lunchEndTime, locale)}
+                            </Badge>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          {locale === "bn"
+                            ? "এই সময়ে কোনো পরামর্শ দেওয়া হবে না।"
+                            : "No consultations are scheduled during these times."}
+                        </p>
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -481,6 +539,39 @@ export default function PatientBookTokenPage() {
                     </div>
                   </div>
                 )}
+
+                {selectedBranch?.isOpenOnDate &&
+                  selectedBranch.scheduleForDate?.lunchStartTime &&
+                  selectedBranch.scheduleForDate.lunchEndTime && (
+                    <div
+                      role="note"
+                      className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
+                    >
+                      <CoffeeIcon className="mt-0.5 size-4 shrink-0 text-amber-700" />
+                      <div>
+                        <p className="font-semibold">
+                          {locale === "bn"
+                            ? "মধ্যাহ্ন বিরতি"
+                            : "Lunch break"}
+                          :{" "}
+                          {formatTime12h(
+                            selectedBranch.scheduleForDate.lunchStartTime,
+                            locale,
+                          )}{" "}
+                          –{" "}
+                          {formatTime12h(
+                            selectedBranch.scheduleForDate.lunchEndTime,
+                            locale,
+                          )}
+                        </p>
+                        <p className="text-xs text-amber-900/80">
+                          {locale === "bn"
+                            ? "এই সময়ে কোনো পরামর্শের সময় নির্ধারিত হবে না।"
+                            : "No consultations are scheduled during this time."}
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                 <Field>
                   <FieldLabel htmlFor="book-complaint">
