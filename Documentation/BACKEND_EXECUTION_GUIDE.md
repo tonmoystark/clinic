@@ -73,7 +73,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
 ## 3. Feature Enhancement Checklist: Lunch Break Timing (No Consultancy During Lunch)
 Execute in order when implementing branch lunch hours so patients can never be scheduled during `[lunchStartTime, lunchEndTime)`:
 
-- [ ] **Prisma Schema & Migration (`prisma/schema.prisma`)** — Add nullable `lunchStartTime String?` and `lunchEndTime String?` (`"HH:mm"`) to `BranchSchedule` and run migration.
+- [x] **Prisma Schema & Migration (`prisma/schema.prisma`)** — Add nullable `lunchStartTime String?` and `lunchEndTime String?` (`"HH:mm"`) to `BranchSchedule` and run migration.
 - [ ] **Validation (`lib/validations/branch.schema.ts`)** — Extend `branchScheduleItemSchema` with `lunchStartTime` and `lunchEndTime` (require both or both `null`, and enforce `startTime < lunchStartTime < lunchEndTime < endTime`).
 - [ ] **Schedule Slot Calculation (`lib/date.ts`)** — Update `computeScheduledTime()` to accept optional `lunchStartTime` / `lunchEndTime` and skip any consultation window overlapping `[lunchStartTime, lunchEndTime)` (resuming at `lunchEndTime`), plus add helper validation checking whether `scheduledTime` exceeds `endTime`.
 - [ ] **Branches & Schedule APIs (`app/api/branches/**`)** — Return and upsert `lunchStartTime` / `lunchEndTime` in `GET /api/branches`, `GET /api/branches/[id]`, `GET /api/branches/[id]/schedule`, and `PUT /api/branches/[id]/schedule`.
