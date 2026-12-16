@@ -150,13 +150,15 @@ model Branch {
 }
 
 model BranchSchedule {
-  id          String  @id @default(cuid())
-  branchId    String
-  branch      Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  dayOfWeek   Int     // 0 = Sunday ... 6 = Saturday
-  startTime   String  // "16:00" (24h format)
-  endTime     String  // "21:00"
-  isActive    Boolean @default(true)
+  id             String  @id @default(cuid())
+  branchId       String
+  branch         Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  dayOfWeek      Int     // 0 = Sunday ... 6 = Saturday
+  startTime      String  // "16:00" (24h format)
+  endTime        String  // "21:00"
+  lunchStartTime String? // Optional 24h "HH:mm" lunch break start
+  lunchEndTime   String? // Optional 24h "HH:mm" lunch break end
+  isActive       Boolean @default(true)
 
   @@unique([branchId, dayOfWeek])
 }
