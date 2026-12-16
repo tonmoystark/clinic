@@ -143,3 +143,13 @@ Before moving to the next phase, confirm:
 3. **Role isolation check:** Verify `DOCTOR_ADMIN`, `EMPLOYEE`, and `PATIENT` cannot access each other's route groups and redirect cleanly.
 4. **Bilingual & responsive check:** Toggle `EN` ↔ `বাংলা` and test mobile (`375px`) + desktop (`1280px+`) layouts.
 5. **Real-time check (Phases 5+):** Open Doctor/Employee desk and Patient portal side-by-side in two browsers to confirm Pusher events invalidate queues live.
+
+---
+
+## 4. Feature Enhancement Checklist: Lunch Break Timing UI
+Build sequentially after the 5-step backend lunch-break API is in place so doctors can configure lunch hours and patients see them across booking & live queues:
+
+- [ ] **Shared Query Types (`hooks/queries/types.ts`)** — Add `lunchStartTime: string | null` and `lunchEndTime: string | null` to `BranchScheduleItem` and `PublicQueueMeta["scheduleForDate"]`.
+- [ ] **Doctor Schedule Editor (`components/branches/BranchScheduleSheet.tsx` & `app/(dashboard)/doctor/branches/page.tsx`)** — Add `lunchStartTime` / `lunchEndTime` time inputs per weekday (plus clear/disable lunch toggle), validate with `upsertScheduleSchema`, subtract lunch break duration from live weekly hours/capacity preview, and display lunch hours on branch schedule cards.
+- [ ] **Patient Booking Flow (`app/(dashboard)/patient/book/page.tsx`)** — Display any configured lunch break notice (`Lunch Break: 1:30 PM – 2:30 PM — no consultations scheduled`) on branch cards and booking summary, and handle `LUNCH_BREAK_CONFLICT` / `CHAMBER_SLOTS_FULL` error states cleanly.
+- [ ] **Masked Queue & Patient Dashboard (`components/tokens/MaskedQueueBoard.tsx` & `app/(dashboard)/patient/page.tsx`)** — Display branch lunch break hours badge/notice alongside chamber hours on the waiting room board.

@@ -126,7 +126,7 @@ app/
 4. **Edit-Access Approval Queue (`/doctor/edit-requests`):**
    - Side-by-side visual diff showing **Current Value** vs. **Proposed Value** (e.g., `Phone: 01711... → 01819...`) alongside the employee's reason, with **Approve** and **Reject** actions.
 5. **Branch & Schedule Manager (`/doctor/branches`):**
-   - Create/edit branch details (`dailyTokenLimit`, `avgConsultMins`) and a 7-day toggle grid (`Sun–Sat`) for chamber start/end hours.
+   - Create/edit branch details (`dailyTokenLimit`, `avgConsultMins`) and a 7-day toggle grid (`Sun–Sat`) for chamber start/end hours plus optional daily lunch break windows (`lunchStartTime`–`lunchEndTime`), automatically excluding lunch minutes from estimated weekly capacity.
 
 ### 5.2 Employee Reception Desk (`EMPLOYEE`)
 1. **Reception Queue Board (`/employee`):**
@@ -139,9 +139,9 @@ app/
 ### 5.3 Patient Portal (`PATIENT`)
 1. **Dashboard & Live Queue Tracker (`/patient`):**
    - **Hero Token Card (if booked today):** Displays `Your Token: #14`, `Currently Inside: #09`, `Patients Ahead: 4`, `Estimated Turn: 5:40 PM`, and Branch address.
-   - **Privacy-Masked Queue List:** Renders `GET /api/tokens/queue` showing only `Token #` and `Status` badges—zero PII from other patients.
+   - **Privacy-Masked Queue List:** Renders `GET /api/tokens/queue` showing only `Token #` and `Status` badges—zero PII from other patients—alongside chamber hours and any active lunch break window (`No consultations scheduled during lunch`).
 2. **Appointment Booking Flow (`/patient/book`):**
-   - Select Branch → Select Date (calendar disables days where `BranchSchedule.isActive === false`) → Shows remaining token count → Enter optional chief complaint → Confirm (`POST /api/tokens`).
+   - Select Branch → Select Date (calendar disables days where `BranchSchedule.isActive === false`) → Shows chamber hours, configured lunch break window (when no consultations are scheduled), and remaining token count → Enter optional chief complaint → Confirm (`POST /api/tokens`).
 3. **Prescriptions & Reports (`/patient/prescriptions` & `/patient/reports`):**
    - View past prescriptions and print clean A4 copies anytime.
    - Upload lab PDFs/images via drag-and-drop dropzone (progress bar during direct Cloudinary upload, followed by `POST /api/reports` mutation).
