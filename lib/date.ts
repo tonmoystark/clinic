@@ -133,6 +133,20 @@ export interface LunchWindow {
   lunchEndTime?: string | null;
 }
 
+export class ScheduledTimeOverflowError extends Error {
+  constructor() {
+    super("Computed scheduled time exceeds the current calendar day.");
+    this.name = "ScheduledTimeOverflowError";
+  }
+}
+
+function formatScheduledTime(totalMinutes: number): string {
+  if (totalMinutes < 0 || totalMinutes >= 1440) {
+    throw new ScheduledTimeOverflowError();
+  }
+  return formatMinutesToTime24h(totalMinutes);
+}
+
 /**
  * Returns true if `[slotStart, slotStart + consultDurationMins)` overlaps
  * the configured lunch window `[lunchStartTime, lunchEndTime)`.
@@ -231,7 +245,7 @@ export function computeScheduledTime(
           startMinutes >= lunchStartMins && startMinutes < lunchEndMins
             ? lunchEndMins
             : startMinutes;
-        return formatMinutesToTime24h(effectiveStart);
+        return formatScheduledTime(effectiveStart);
       }
 
       if (startMinutes < lunchStartMins) {
@@ -239,23 +253,25 @@ export function computeScheduledTime(
           (lunchStartMins - startMinutes) / stepMins,
         );
         if (tokenNumber <= preLunchSlots) {
-          return formatMinutesToTime24h(
+          return formatScheduledTime(
             startMinutes + (tokenNumber - 1) * stepMins,
           );
         }
         const postLunchOffset = tokenNumber - preLunchSlots - 1;
-        return formatMinutesToTime24h(lunchEndMins + postLunchOffset * stepMins);
+        return formatScheduledTime(
+          lunchEndMins + postLunchOffset * stepMins,
+        );
       }
 
       if (startMinutes < lunchEndMins) {
-        return formatMinutesToTime24h(
+        return formatScheduledTime(
           lunchEndMins + (tokenNumber - 1) * stepMins,
         );
       }
     }
   }
 
-  return formatMinutesToTime24h(startMinutes + (tokenNumber - 1) * stepMins);
+  return formatScheduledTime(startMinutes + (tokenNumber - 1) * stepMins);
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   getDhakaDayOfWeek,
   isScheduledSlotWithinChamberHours,
   isWithinLunchWindow,
+  ScheduledTimeOverflowError,
   toAppointmentDateString,
 } from "@/lib/date";
 import type {
@@ -209,15 +210,24 @@ export async function issueTokenInTx(
   }
 
   const tokenNumber = (maxTokenAgg._max.tokenNumber ?? 0) + 1;
-  const scheduledTime = computeScheduledTime(
-    schedule.startTime,
-    tokenNumber,
-    branch.avgConsultMins,
-    {
-      lunchStartTime: schedule.lunchStartTime,
-      lunchEndTime: schedule.lunchEndTime,
-    },
-  );
+  const chamberSlotsFullMessage = `All consultation slots within chamber hours (${schedule.startTime}–${schedule.endTime}) for ${branch.name} on ${dateStr} are full.`;
+  let scheduledTime: string;
+  try {
+    scheduledTime = computeScheduledTime(
+      schedule.startTime,
+      tokenNumber,
+      branch.avgConsultMins,
+      {
+        lunchStartTime: schedule.lunchStartTime,
+        lunchEndTime: schedule.lunchEndTime,
+      },
+    );
+  } catch (error) {
+    if (error instanceof ScheduledTimeOverflowError) {
+      throw new ApiError("CHAMBER_SLOTS_FULL", chamberSlotsFullMessage, 409);
+    }
+    throw error;
+  }
 
   if (
     isWithinLunchWindow(
@@ -247,7 +257,7 @@ export async function issueTokenInTx(
   ) {
     throw new ApiError(
       "CHAMBER_SLOTS_FULL",
-      `All consultation slots within chamber hours (${schedule.startTime}–${schedule.endTime}) for ${branch.name} on ${dateStr} are full.`,
+      chamberSlotsFullMessage,
       409,
     );
   }
