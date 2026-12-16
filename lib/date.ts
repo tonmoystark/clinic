@@ -106,22 +106,106 @@ export function isPastDhakaDate(appointmentDate: Date | string): boolean {
 }
 
 /**
- * Computes estimated slot time as:
- *   startTime + (tokenNumber - 1) * avgConsultMins
+ * Parses a strict 24-hour "HH:mm" string into minutes since midnight (0..1439).
+ */
+export function parseTime24hToMinutes(time: string, label = "time"): number {
+  const match = TIME_24H_REGEX.exec(time.trim());
+  if (!match) {
+    throw new Error(
+      `Invalid ${label} "${time}". Expected 24h HH:mm format.`,
+    );
+  }
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Formats an integer minute count into a 24-hour "HH:mm" string (wrapping modulo 24h).
+ */
+export function formatMinutesToTime24h(totalMinutes: number): string {
+  const normalizedMinutes = ((totalMinutes % 1440) + 1440) % 1440;
+  const hours = String(Math.floor(normalizedMinutes / 60)).padStart(2, "0");
+  const minutes = String(normalizedMinutes % 60).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+export interface LunchWindow {
+  lunchStartTime?: string | null;
+  lunchEndTime?: string | null;
+}
+
+/**
+ * Returns true if `[slotStart, slotStart + consultDurationMins)` overlaps
+ * the configured lunch window `[lunchStartTime, lunchEndTime)`.
+ */
+export function isWithinLunchWindow(
+  time24h: string,
+  lunchWindow?: LunchWindow | null,
+  consultDurationMins = 0,
+): boolean {
+  const lunchStart = lunchWindow?.lunchStartTime?.trim();
+  const lunchEnd = lunchWindow?.lunchEndTime?.trim();
+  if (!lunchStart || !lunchEnd) return false;
+
+  const lunchStartMins = parseTime24hToMinutes(lunchStart, "lunchStartTime");
+  const lunchEndMins = parseTime24hToMinutes(lunchEnd, "lunchEndTime");
+  if (lunchEndMins <= lunchStartMins) return false;
+
+  const slotStartMins = parseTime24hToMinutes(time24h, "scheduledTime");
+  const duration = Math.max(0, Math.round(consultDurationMins));
+
+  if (duration === 0) {
+    return slotStartMins >= lunchStartMins && slotStartMins < lunchEndMins;
+  }
+
+  const slotEndMins = slotStartMins + duration;
+  return slotStartMins < lunchEndMins && slotEndMins > lunchStartMins;
+}
+
+/**
+ * Computes active chamber minutes for a daily schedule after subtracting any
+ * configured lunch break inside `[startTime, endTime)`.
+ */
+export function getActiveChamberMinutes(schedule: {
+  startTime: string;
+  endTime: string;
+  lunchStartTime?: string | null;
+  lunchEndTime?: string | null;
+}): number {
+  const startMins = parseTime24hToMinutes(schedule.startTime, "startTime");
+  const endMins = parseTime24hToMinutes(schedule.endTime, "endTime");
+  if (endMins <= startMins) return 0;
+
+  let total = endMins - startMins;
+  const lunchStart = schedule.lunchStartTime?.trim();
+  const lunchEnd = schedule.lunchEndTime?.trim();
+
+  if (lunchStart && lunchEnd) {
+    const lunchStartMins = parseTime24hToMinutes(lunchStart, "lunchStartTime");
+    const lunchEndMins = parseTime24hToMinutes(lunchEnd, "lunchEndTime");
+    const overlapStart = Math.max(startMins, lunchStartMins);
+    const overlapEnd = Math.min(endMins, lunchEndMins);
+    if (overlapEnd > overlapStart) {
+      total -= overlapEnd - overlapStart;
+    }
+  }
+
+  return Math.max(total, 0);
+}
+
+/**
+ * Computes estimated slot time starting from `startTime` in `avgConsultMins`
+ * increments while skipping any configured lunch break `[lunchStartTime, lunchEndTime)`
+ * so no patient consultation is ever scheduled during lunch hours.
  *
- * Returns a 24-hour "HH:mm" string (wraps cleanly modulo 24h).
+ * Returns a 24-hour "HH:mm" string.
  */
 export function computeScheduledTime(
   startTime: string,
   tokenNumber: number,
   avgConsultMins: number,
+  lunchWindow?: LunchWindow | null,
 ): string {
-  const match = TIME_24H_REGEX.exec(startTime.trim());
-  if (!match) {
-    throw new Error(
-      `Invalid startTime "${startTime}". Expected 24h HH:mm format.`,
-    );
-  }
+  const startMinutes = parseTime24hToMinutes(startTime, "startTime");
 
   if (!Number.isInteger(tokenNumber) || tokenNumber < 1) {
     throw new Error(`tokenNumber must be an integer >= 1, got ${tokenNumber}.`);
@@ -133,14 +217,77 @@ export function computeScheduledTime(
     );
   }
 
-  const baseHours = Number(match[1]);
-  const baseMinutes = Number(match[2]);
-  const totalMinutes =
-    baseHours * 60 + baseMinutes + (tokenNumber - 1) * Math.round(avgConsultMins);
+  const stepMins = Math.round(avgConsultMins);
+  const lunchStart = lunchWindow?.lunchStartTime?.trim();
+  const lunchEnd = lunchWindow?.lunchEndTime?.trim();
 
-  const normalizedMinutes = ((totalMinutes % 1440) + 1440) % 1440;
-  const hours = String(Math.floor(normalizedMinutes / 60)).padStart(2, "0");
-  const minutes = String(normalizedMinutes % 60).padStart(2, "0");
+  if (lunchStart && lunchEnd) {
+    const lunchStartMins = parseTime24hToMinutes(lunchStart, "lunchStartTime");
+    const lunchEndMins = parseTime24hToMinutes(lunchEnd, "lunchEndTime");
 
-  return `${hours}:${minutes}`;
+    if (lunchEndMins > lunchStartMins) {
+      if (stepMins === 0) {
+        const effectiveStart =
+          startMinutes >= lunchStartMins && startMinutes < lunchEndMins
+            ? lunchEndMins
+            : startMinutes;
+        return formatMinutesToTime24h(effectiveStart);
+      }
+
+      if (startMinutes < lunchStartMins) {
+        const preLunchSlots = Math.floor(
+          (lunchStartMins - startMinutes) / stepMins,
+        );
+        if (tokenNumber <= preLunchSlots) {
+          return formatMinutesToTime24h(
+            startMinutes + (tokenNumber - 1) * stepMins,
+          );
+        }
+        const postLunchOffset = tokenNumber - preLunchSlots - 1;
+        return formatMinutesToTime24h(lunchEndMins + postLunchOffset * stepMins);
+      }
+
+      if (startMinutes < lunchEndMins) {
+        return formatMinutesToTime24h(
+          lunchEndMins + (tokenNumber - 1) * stepMins,
+        );
+      }
+    }
+  }
+
+  return formatMinutesToTime24h(startMinutes + (tokenNumber - 1) * stepMins);
+}
+
+/**
+ * Verifies that a computed consultation slot `[scheduledTime, scheduledTime + avgConsultMins)`
+ * falls completely within chamber operating hours (`endTime`) and outside lunch break.
+ */
+export function isScheduledSlotWithinChamberHours(params: {
+  scheduledTime: string;
+  endTime: string;
+  avgConsultMins: number;
+  lunchStartTime?: string | null;
+  lunchEndTime?: string | null;
+}): boolean {
+  const slotStartMins = parseTime24hToMinutes(
+    params.scheduledTime,
+    "scheduledTime",
+  );
+  const endMins = parseTime24hToMinutes(params.endTime, "endTime");
+  const duration = Math.max(0, Math.round(params.avgConsultMins));
+
+  if (
+    isWithinLunchWindow(
+      params.scheduledTime,
+      {
+        lunchStartTime: params.lunchStartTime,
+        lunchEndTime: params.lunchEndTime,
+      },
+      duration,
+    )
+  ) {
+    return false;
+  }
+
+  return slotStartMins < endMins && slotStartMins + duration <= endMins;
 }
