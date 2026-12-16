@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   CalendarPlusIcon,
   ClockIcon,
+  CoffeeIcon,
   FileTextIcon,
   FolderHeartIcon,
   MapPinIcon,
@@ -67,6 +68,7 @@ export default function PatientDashboardPage() {
   });
 
   const queueMeta = queueRes?.meta;
+  const schedule = queueMeta?.scheduleForDate;
   const profileCompleted = Boolean(meta?.profileCompleted && me?.profile);
 
   if (isLoading) {
@@ -211,6 +213,38 @@ export default function PatientDashboardPage() {
                 )}
               </div>
             </div>
+
+            {schedule?.isActive && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-white/20 bg-white/10 text-xs font-normal text-teal-50"
+                >
+                  <ClockIcon className="size-3.5" />
+                  {locale === "bn" ? "চেম্বার:" : "Chamber:"}{" "}
+                  {formatTime12h(schedule.startTime, locale)} –{" "}
+                  {formatTime12h(schedule.endTime, locale)}
+                </Badge>
+                {schedule.lunchStartTime && schedule.lunchEndTime && (
+                  <>
+                    <Badge
+                      variant="outline"
+                      className="gap-1 border-amber-300/40 bg-amber-400/15 text-xs font-normal text-amber-100"
+                    >
+                      <CoffeeIcon className="size-3.5" />
+                      {locale === "bn" ? "মধ্যাহ্ন বিরতি:" : "Lunch break:"}{" "}
+                      {formatTime12h(schedule.lunchStartTime, locale)} –{" "}
+                      {formatTime12h(schedule.lunchEndTime, locale)}
+                    </Badge>
+                    <span className="text-xs text-teal-100">
+                      {locale === "bn"
+                        ? "এই সময়ে কোনো পরামর্শ দেওয়া হবে না।"
+                        : "No consultations are scheduled during this time."}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-xs">

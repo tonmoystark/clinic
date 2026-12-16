@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockIcon, UsersIcon } from "lucide-react";
+import { ClockIcon, CoffeeIcon, UsersIcon } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -40,6 +40,7 @@ export function MaskedQueueBoard({
 
   const tokens = queueRes?.data ?? [];
   const meta = queueRes?.meta;
+  const schedule = meta?.scheduleForDate;
 
   if (!branchId) {
     return (
@@ -115,6 +116,37 @@ export function MaskedQueueBoard({
                 ? "এখনো চেম্বার শুরু হয়নি"
                 : "No token currently in room"}
           </CardDescription>
+          {schedule?.isActive && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="gap-1 border-border bg-background/70 text-xs font-normal"
+              >
+                <ClockIcon className="size-3.5" />
+                {locale === "bn" ? "চেম্বার:" : "Chamber:"}{" "}
+                {formatTime12h(schedule.startTime, locale)} –{" "}
+                {formatTime12h(schedule.endTime, locale)}
+              </Badge>
+              {schedule.lunchStartTime && schedule.lunchEndTime && (
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-amber-200 bg-amber-50 text-xs font-normal text-amber-900"
+                >
+                  <CoffeeIcon className="size-3.5" />
+                  {locale === "bn" ? "মধ্যাহ্ন বিরতি:" : "Lunch break:"}{" "}
+                  {formatTime12h(schedule.lunchStartTime, locale)} –{" "}
+                  {formatTime12h(schedule.lunchEndTime, locale)}
+                </Badge>
+              )}
+              {schedule.lunchStartTime && schedule.lunchEndTime && (
+                <span className="text-xs text-muted-foreground">
+                  {locale === "bn"
+                    ? "এই সময়ে কোনো পরামর্শ দেওয়া হবে না।"
+                    : "No consultations are scheduled during this time."}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {meta && (
