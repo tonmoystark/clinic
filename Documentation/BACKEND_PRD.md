@@ -57,14 +57,18 @@ The backend powers a multi-branch outpatient clinic system supporting three dist
 - **FR-1.2:** `DOCTOR_ADMIN` can directly create an active employee or approve/suspend existing employees. Suspending sets `EmployeeProfile.status = SUSPENDED` and `User.banned = true`, immediately revoking active Better-Auth sessions.
 
 ### FR-2: Branch & Chamber Schedule Management
-- **FR-2.1:** Each branch defines `dailyTokenLimit` (default `40`), `avgConsultMins` (default `10`), and weekly operating windows (`BranchSchedule` by `dayOfWeek` `0–6`).
-- **FR-2.2:** Token booking requests for inactive branches or closed days of the week must return `400 Bad Request`.
+- **FR-2.1:** Each branch defines `dailyTokenLimit` (default `40`), `avgConsultMins` (default `10`), and weekly operating windows (`BranchSchedule` by `dayOfWeek` `0–6` with `startTime`, `endTime`, and `isActive`).
+- **FR-2.2:** Each `BranchSchedule` supports an optional **lunch break window** (`lunchStartTime` and `lunchEndTime` in 24-hour `"HH:mm"` format, e.g., `"13:30"`–`"14:30"`). Both fields must be provided together (or both `null`) and satisfy `startTime < lunchStartTime < lunchEndTime < endTime`.
+- **FR-2.3:** Token booking requests for inactive branches or closed days of the week must return `400 Bad Request`.
 
 ### FR-3: Atomic Token Issuance & New/Old Detection
 - **FR-3.1:** Token numbers increment sequentially starting at `1` per `(branchId, appointmentDate)`.
 - **FR-3.2:** Issuance executes inside a `prisma.$transaction` enforcing `count(activeTokens) < branch.dailyTokenLimit`. Exceeding the cap returns `409 Conflict` (`DAILY_LIMIT_REACHED`).
 - **FR-3.3:** On creation, the backend checks prior `CHECKED` tokens for `patientId`. Zero prior completed visits tags the token `visitType = NEW`; `>= 1` tags it `visitType = OLD`.
-- **FR-3.4:** `scheduledTime` is calculated dynamically: `branchSchedule.startTime + (tokenNumber - 1) * avgConsultMins`.
+- **FR-3.4:** `scheduledTime` is calculated dynamically from `branchSchedule.startTime` in `avgConsultMins` increments while **excluding the lunch window (`[lunchStartTime, lunchEndTime)`)**:
+  - **No patient consultation can be scheduled during lunch hours.** Any slot whose consultation window `[slotStart, slotStart + avgConsultMins)` would overlap `[lunchStartTime, lunchEndTime)` skips forward and resumes at `lunchEndTime`.
+  - Pre-lunch slots fill `[startTime, lunchStartTime)` first (`preLunchSlots = floor((lunchStartMins - startMins) / avgConsultMins)`), and remaining tokens (`tokenNumber > preLunchSlots`) are scheduled starting at `lunchEndTime + (tokenNumber - preLunchSlots - 1) * avgConsultMins`.
+- **FR-3.5:** If the remaining active chamber time (excluding lunch) cannot accommodate another slot within `endTime`, or if a requested consultation slot overlaps `[lunchStartTime, lunchEndTime)`, booking is rejected (`409 Conflict` / `400 Bad Request`). Branch and queue responses expose `lunchStartTime` and `lunchEndTime` so clients block lunch-hour consultancy scheduling.
 
 ### FR-4: Live Queue State Machine & Privacy Masking
 - **FR-4.1:** Valid token statuses: `UPCOMING`, `IN_ROOM`, `CHECKED`, `ABSENT`, `FAILED`.

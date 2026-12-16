@@ -22,14 +22,14 @@ Never jump straight into writing `/api/tokens` or `/api/prescriptions` first. Bu
 Create these files first before touching `src/app/api/`:
 
 - [x] **`src/lib/api-response.ts`** — Standardized `{ success, data, meta }` and `{ success, error: { code, message, details } }` helpers.
-- [x] **`src/lib/date.ts`** — Normalize all `appointmentDate` inputs to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) in `Asia/Dhaka` (UTC+6) and compute `scheduledTime` (`startTime + (tokenNumber - 1) * avgConsultMins`).
+- [x] **`src/lib/date.ts`** — Normalize all `appointmentDate` inputs to UTC midnight (`YYYY-MM-DDT00:00:00.000Z`) in `Asia/Dhaka` (UTC+6) and compute `scheduledTime` (skipping configured lunch break `[lunchStartTime, lunchEndTime)` so no consultancy falls inside lunch time).
 - [x] **`src/lib/auth-guard.ts`** — Reusable `withAuth(req, allowedRoles)` wrapper that checks Better-Auth session, blocks `user.banned === true`, and verifies `employeeProfile.status === 'ACTIVE'` when `role === 'EMPLOYEE'`.
 - [x] **`src/lib/audit.ts`** — `logAudit(tx, params)` function accepting a Prisma transaction client (`tx`) so audit logs commit atomically with business writes.
 - [x] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
 - [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
-- [x] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema`
+- [x] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema` (including optional paired `lunchStartTime` / `lunchEndTime` validation: `startTime < lunchStartTime < lunchEndTime < endTime`)
 - [x] **`employee.schema.ts`** — `createEmployeeSchema`, `updateEmployeeStatusSchema`
 - [x] **`patient.schema.ts`** — `createWalkInPatientSchema`, `updatePatientSchema`, `createEditRequestSchema`, `reviewEditRequestSchema`
 - [x] **`token.schema.ts`** — `createTokenSchema`, `updateTokenStatusSchema`, `shiftBranchSchema`
@@ -67,3 +67,14 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `POST /api/reports/sign-upload` & `GET /api/reports` & `POST /api/reports`
 6. **Module F — Audit Logs:** *(Completed)*
    - `GET /api/audit-logs` (`DOCTOR_ADMIN` paginated viewer)
+
+---
+
+## 3. Feature Enhancement Checklist: Lunch Break Timing (No Consultancy During Lunch)
+Execute in order when implementing branch lunch hours so patients can never be scheduled during `[lunchStartTime, lunchEndTime)`:
+
+- [ ] **Prisma Schema & Migration (`prisma/schema.prisma`)** — Add nullable `lunchStartTime String?` and `lunchEndTime String?` (`"HH:mm"`) to `BranchSchedule` and run migration.
+- [ ] **Validation (`lib/validations/branch.schema.ts`)** — Extend `branchScheduleItemSchema` with `lunchStartTime` and `lunchEndTime` (require both or both `null`, and enforce `startTime < lunchStartTime < lunchEndTime < endTime`).
+- [ ] **Schedule Slot Calculation (`lib/date.ts`)** — Update `computeScheduledTime()` to accept optional `lunchStartTime` / `lunchEndTime` and skip any consultation window overlapping `[lunchStartTime, lunchEndTime)` (resuming at `lunchEndTime`), plus add helper validation checking whether `scheduledTime` exceeds `endTime`.
+- [ ] **Branches & Schedule APIs (`app/api/branches/**`)** — Return and upsert `lunchStartTime` / `lunchEndTime` in `GET /api/branches`, `GET /api/branches/[id]`, `GET /api/branches/[id]/schedule`, and `PUT /api/branches/[id]/schedule`.
+- [ ] **Token Engine (`lib/token-helpers.ts`, `app/api/tokens/route.ts`, `app/api/tokens/[id]/shift-branch/route.ts`, `app/api/tokens/queue/route.ts`)** — Pass `schedule.lunchStartTime` / `schedule.lunchEndTime` into `computeScheduledTime()`, reject issuance (`409` / `400`) if a slot overlaps lunch hours or overflows `endTime`, and include `lunchStartTime` / `lunchEndTime` in `scheduleForDate` queue metadata.
