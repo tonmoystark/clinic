@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
             dayOfWeek: true,
             startTime: true,
             endTime: true,
+            lunchStartTime: true,
+            lunchEndTime: true,
             isActive: true,
           },
         },

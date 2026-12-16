@@ -2,6 +2,8 @@ import { ApiError } from "@/lib/api-response";
 import {
   computeScheduledTime,
   getDhakaDayOfWeek,
+  isScheduledSlotWithinChamberHours,
+  isWithinLunchWindow,
   toAppointmentDateString,
 } from "@/lib/date";
 import type {
@@ -211,7 +213,45 @@ export async function issueTokenInTx(
     schedule.startTime,
     tokenNumber,
     branch.avgConsultMins,
+    {
+      lunchStartTime: schedule.lunchStartTime,
+      lunchEndTime: schedule.lunchEndTime,
+    },
   );
+
+  if (
+    isWithinLunchWindow(
+      scheduledTime,
+      {
+        lunchStartTime: schedule.lunchStartTime,
+        lunchEndTime: schedule.lunchEndTime,
+      },
+      branch.avgConsultMins,
+    )
+  ) {
+    throw new ApiError(
+      "LUNCH_BREAK_CONFLICT",
+      `Consultations cannot be scheduled during lunch hours (${schedule.lunchStartTime}–${schedule.lunchEndTime}) at ${branch.name}.`,
+      409,
+    );
+  }
+
+  if (
+    !isScheduledSlotWithinChamberHours({
+      scheduledTime,
+      endTime: schedule.endTime,
+      avgConsultMins: branch.avgConsultMins,
+      lunchStartTime: schedule.lunchStartTime,
+      lunchEndTime: schedule.lunchEndTime,
+    })
+  ) {
+    throw new ApiError(
+      "CHAMBER_SLOTS_FULL",
+      `All consultation slots within chamber hours (${schedule.startTime}–${schedule.endTime}) for ${branch.name} on ${dateStr} are full.`,
+      409,
+    );
+  }
+
   const visitType: VisitType = priorCheckedCount > 0 ? "OLD" : "NEW";
 
   const token = await tx.token.create({
