@@ -17,6 +17,11 @@ export const updateBranchSchema = createBranchSchema
     message: "At least one branch field must be provided.",
   });
 
+const optionalTime24hSchema = z
+  .union([time24hSchema, z.literal(""), z.null()])
+  .optional()
+  .transform((val) => (val === "" || val === undefined ? null : val));
+
 export const branchScheduleItemSchema = z
   .object({
     dayOfWeek: z.coerce
@@ -26,11 +31,58 @@ export const branchScheduleItemSchema = z
       .max(6, "dayOfWeek must be between 0 (Sunday) and 6 (Saturday)."),
     startTime: time24hSchema,
     endTime: time24hSchema,
+    lunchStartTime: optionalTime24hSchema,
+    lunchEndTime: optionalTime24hSchema,
     isActive: z.boolean().default(true),
   })
-  .refine((item) => !item.isActive || item.endTime > item.startTime, {
-    message: "endTime must be later than startTime for active schedules.",
-    path: ["endTime"],
+  .superRefine((item, ctx) => {
+    if (item.isActive && item.endTime <= item.startTime) {
+      ctx.addIssue({
+        code: "custom",
+        message: "endTime must be later than startTime for active schedules.",
+        path: ["endTime"],
+      });
+    }
+
+    const hasLunchStart = item.lunchStartTime !== null;
+    const hasLunchEnd = item.lunchEndTime !== null;
+
+    if (hasLunchStart !== hasLunchEnd) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Both lunchStartTime and lunchEndTime must be provided together.",
+        path: [hasLunchStart ? "lunchEndTime" : "lunchStartTime"],
+      });
+      return;
+    }
+
+    if (item.lunchStartTime !== null && item.lunchEndTime !== null) {
+      if (item.lunchEndTime <= item.lunchStartTime) {
+        ctx.addIssue({
+          code: "custom",
+          message: "lunchEndTime must be later than lunchStartTime.",
+          path: ["lunchEndTime"],
+        });
+      }
+
+      if (item.isActive && item.endTime > item.startTime) {
+        if (item.lunchStartTime <= item.startTime) {
+          ctx.addIssue({
+            code: "custom",
+            message: "lunchStartTime must be later than chamber startTime.",
+            path: ["lunchStartTime"],
+          });
+        }
+        if (item.lunchEndTime >= item.endTime) {
+          ctx.addIssue({
+            code: "custom",
+            message: "lunchEndTime must be earlier than chamber endTime.",
+            path: ["lunchEndTime"],
+          });
+        }
+      }
+    }
   });
 
 export const upsertScheduleSchema = z.object({
