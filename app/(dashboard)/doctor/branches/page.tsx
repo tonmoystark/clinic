@@ -6,6 +6,7 @@ import {
   CalendarClockIcon,
   CheckCircle2Icon,
   ClockIcon,
+  CoffeeIcon,
   MapPinIcon,
   PencilIcon,
   PhoneIcon,
@@ -360,31 +361,61 @@ export default function DoctorBranchesPage() {
 
                   {/* Weekly Schedule Pills */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-muted-foreground">
                         Weekly Chamber Days
                       </span>
                       {branch.scheduleForDate?.isActive && (
-                        <span className="text-primary font-medium">
-                          {formatTime12h(
-                            branch.scheduleForDate.startTime,
-                            locale,
-                          )}{" "}
-                          –{" "}
-                          {formatTime12h(branch.scheduleForDate.endTime, locale)}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-primary">
+                            {formatTime12h(
+                              branch.scheduleForDate.startTime,
+                              locale,
+                            )}{" "}
+                            –{" "}
+                            {formatTime12h(
+                              branch.scheduleForDate.endTime,
+                              locale,
+                            )}
+                          </span>
+                          {branch.scheduleForDate.lunchStartTime &&
+                            branch.scheduleForDate.lunchEndTime && (
+                              <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                <CoffeeIcon className="size-3" />
+                                <span>
+                                  Lunch:{" "}
+                                  {formatTime12h(
+                                    branch.scheduleForDate.lunchStartTime,
+                                    locale,
+                                  )}{" "}
+                                  –{" "}
+                                  {formatTime12h(
+                                    branch.scheduleForDate.lunchEndTime,
+                                    locale,
+                                  )}
+                                </span>
+                              </span>
+                            )}
+                        </div>
                       )}
                     </div>
                     <div className="grid grid-cols-7 gap-1.5">
                       {Array.from({ length: 7 }, (_, day) => {
                         const sched = schedulesByDay.get(day);
                         const openDay = Boolean(sched?.isActive);
+                        const hasLunch = Boolean(
+                          openDay &&
+                            sched?.lunchStartTime &&
+                            sched?.lunchEndTime,
+                        );
                         return (
                           <div
                             key={day}
                             title={
                               openDay && sched
-                                ? `${sched.startTime} – ${sched.endTime}`
+                                ? hasLunch
+                                  ? `${sched.startTime} – ${sched.endTime} (Lunch: ${sched.lunchStartTime} – ${sched.lunchEndTime})`
+                                  : `${sched.startTime} – ${sched.endTime}`
                                 : "Closed"
                             }
                             className={cn(

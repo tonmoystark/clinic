@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClockIcon, CopyIcon } from "lucide-react";
+import { ClockIcon, CoffeeIcon, CopyIcon } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -25,6 +25,9 @@ interface DayRow {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
+  lunchEnabled: boolean;
+  lunchStartTime: string;
+  lunchEndTime: string;
   isActive: boolean;
 }
 
@@ -35,10 +38,14 @@ function buildInitialDays(branch: BranchItem | null): DayRow[] {
 
   return Array.from({ length: 7 }, (_, dayOfWeek) => {
     const existing = byDay.get(dayOfWeek);
+    const hasLunch = Boolean(existing?.lunchStartTime && existing?.lunchEndTime);
     return {
       dayOfWeek,
       startTime: existing?.startTime ?? "16:00",
       endTime: existing?.endTime ?? "21:00",
+      lunchEnabled: hasLunch,
+      lunchStartTime: existing?.lunchStartTime ?? "13:30",
+      lunchEndTime: existing?.lunchEndTime ?? "14:30",
       isActive: existing?.isActive ?? false,
     };
   });
@@ -48,6 +55,77 @@ function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
   return h * 60 + m;
+}
+
+function computeDayMetrics(
+  day: DayRow,
+  avgConsultMins: number,
+  dailyTokenLimit: number,
+) {
+  if (!day.isActive) {
+    return {
+      netMinutes: 0,
+      estSlots: 0,
+      isInvalidRange: false,
+      lunchError: null as string | null,
+    };
+  }
+
+  const startMins = timeToMinutes(day.startTime);
+  const endMins = timeToMinutes(day.endTime);
+  if (endMins <= startMins) {
+    return {
+      netMinutes: 0,
+      estSlots: 0,
+      isInvalidRange: true,
+      lunchError: null as string | null,
+    };
+  }
+
+  if (!day.lunchEnabled) {
+    const netMinutes = endMins - startMins;
+    const slots = avgConsultMins > 0 ? Math.floor(netMinutes / avgConsultMins) : 0;
+    return {
+      netMinutes,
+      estSlots: Math.min(slots, dailyTokenLimit),
+      isInvalidRange: false,
+      lunchError: null as string | null,
+    };
+  }
+
+  const lunchStartMins = timeToMinutes(day.lunchStartTime);
+  const lunchEndMins = timeToMinutes(day.lunchEndTime);
+
+  if (lunchEndMins <= lunchStartMins) {
+    return {
+      netMinutes: 0,
+      estSlots: 0,
+      isInvalidRange: false,
+      lunchError: "Lunch end time must be later than lunch start time.",
+    };
+  }
+
+  if (lunchStartMins <= startMins || lunchEndMins >= endMins) {
+    return {
+      netMinutes: 0,
+      estSlots: 0,
+      isInvalidRange: false,
+      lunchError: "Lunch break must fall strictly inside chamber hours.",
+    };
+  }
+
+  const netMinutes = endMins - startMins - (lunchEndMins - lunchStartMins);
+  const preSlots =
+    avgConsultMins > 0 ? Math.floor((lunchStartMins - startMins) / avgConsultMins) : 0;
+  const postSlots =
+    avgConsultMins > 0 ? Math.floor((endMins - lunchEndMins) / avgConsultMins) : 0;
+
+  return {
+    netMinutes,
+    estSlots: Math.min(preSlots + postSlots, dailyTokenLimit),
+    isInvalidRange: false,
+    lunchError: null as string | null,
+  };
 }
 
 interface BranchScheduleSheetProps {
@@ -96,13 +174,9 @@ function BranchScheduleSheetBody({
     for (const day of days) {
       if (!day.isActive) continue;
       activeDays += 1;
-      const mins = Math.max(
-        timeToMinutes(day.endTime) - timeToMinutes(day.startTime),
-        0,
-      );
-      totalMinutes += mins;
-      const slots = avgMins > 0 ? Math.floor(mins / avgMins) : 0;
-      estimatedWeeklySlots += Math.min(slots, dailyCap);
+      const metrics = computeDayMetrics(day, avgMins, dailyCap);
+      totalMinutes += metrics.netMinutes;
+      estimatedWeeklySlots += metrics.estSlots;
     }
 
     return {
@@ -135,13 +209,22 @@ function BranchScheduleSheetBody({
     setDays((prev) =>
       prev.map((row) =>
         row.isActive
-          ? { ...row, startTime: source.startTime, endTime: source.endTime }
+          ? {
+              ...row,
+              startTime: source.startTime,
+              endTime: source.endTime,
+              lunchEnabled: source.lunchEnabled,
+              lunchStartTime: source.lunchStartTime,
+              lunchEndTime: source.lunchEndTime,
+            }
           : row,
       ),
     );
     toast.add({
       title: "Hours copied",
-      description: `Applied ${source.startTime}–${source.endTime} to all active days.`,
+      description: source.lunchEnabled
+        ? `Applied ${source.startTime}–${source.endTime} (lunch ${source.lunchStartTime}–${source.lunchEndTime}) to all active days.`
+        : `Applied ${source.startTime}–${source.endTime} to all active days.`,
       type: "success",
     });
   };
@@ -149,7 +232,16 @@ function BranchScheduleSheetBody({
   const handleSave = async () => {
     if (!branch) return;
 
-    const parsed = upsertScheduleSchema.safeParse({ schedules: days });
+    const payload = days.map((d) => ({
+      dayOfWeek: d.dayOfWeek,
+      startTime: d.startTime,
+      endTime: d.endTime,
+      lunchStartTime: d.lunchEnabled ? d.lunchStartTime : null,
+      lunchEndTime: d.lunchEnabled ? d.lunchEndTime : null,
+      isActive: d.isActive,
+    }));
+
+    const parsed = upsertScheduleSchema.safeParse({ schedules: payload });
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
       setValidationError(
@@ -242,22 +334,17 @@ function BranchScheduleSheetBody({
 
           <div className="space-y-2">
             {days.map((day) => {
-              const durationMins = day.isActive
-                ? timeToMinutes(day.endTime) - timeToMinutes(day.startTime)
-                : 0;
-              const isInvalidRange = day.isActive && durationMins <= 0;
               const avgMins = branch?.avgConsultMins ?? 10;
               const dailyCap = branch?.dailyTokenLimit ?? 40;
-              const estSlots =
-                day.isActive && durationMins > 0
-                  ? Math.min(Math.floor(durationMins / avgMins), dailyCap)
-                  : 0;
+              const { estSlots, isInvalidRange, lunchError } =
+                computeDayMetrics(day, avgMins, dailyCap);
+              const hasDayError = isInvalidRange || Boolean(lunchError);
 
               return (
                 <div
                   key={day.dayOfWeek}
                   className={
-                    isInvalidRange
+                    hasDayError
                       ? "rounded-xl border border-destructive/50 bg-destructive/5 p-3"
                       : day.isActive
                         ? "rounded-xl border border-primary/20 bg-card p-3 shadow-2xs"
@@ -293,39 +380,97 @@ function BranchScheduleSheetBody({
                   </div>
 
                   {day.isActive && (
-                    <div className="mt-2.5 grid grid-cols-2 gap-3">
-                      <label className="space-y-1 text-xs text-muted-foreground">
-                        <span>Start Time</span>
-                        <input
-                          type="time"
-                          value={day.startTime}
-                          onChange={(e) =>
-                            updateDay(day.dayOfWeek, {
-                              startTime: e.target.value,
-                            })
-                          }
-                          className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                        />
-                      </label>
-                      <label className="space-y-1 text-xs text-muted-foreground">
-                        <span>End Time</span>
-                        <input
-                          type="time"
-                          value={day.endTime}
-                          onChange={(e) =>
-                            updateDay(day.dayOfWeek, {
-                              endTime: e.target.value,
-                            })
-                          }
-                          className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                        />
-                      </label>
+                    <div className="mt-2.5 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="space-y-1 text-xs text-muted-foreground">
+                          <span>Start Time</span>
+                          <input
+                            type="time"
+                            value={day.startTime}
+                            onChange={(e) =>
+                              updateDay(day.dayOfWeek, {
+                                startTime: e.target.value,
+                              })
+                            }
+                            className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs text-muted-foreground">
+                          <span>End Time</span>
+                          <input
+                            type="time"
+                            value={day.endTime}
+                            onChange={(e) =>
+                              updateDay(day.dayOfWeek, {
+                                endTime: e.target.value,
+                              })
+                            }
+                            className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                          />
+                        </label>
+                      </div>
+
+                      {/* Optional Lunch Break Window */}
+                      <div className="rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                            <CoffeeIcon className="size-3.5 text-amber-600" />
+                            <span>Lunch Break (no bookings)</span>
+                          </span>
+                          <Switch
+                            size="sm"
+                            checked={day.lunchEnabled}
+                            onCheckedChange={(checked) =>
+                              updateDay(day.dayOfWeek, {
+                                lunchEnabled: checked,
+                              })
+                            }
+                            aria-label={`Toggle lunch break for ${WEEKDAY_FULL_LABELS.en[day.dayOfWeek]}`}
+                          />
+                        </div>
+
+                        {day.lunchEnabled && (
+                          <div className="mt-2 grid grid-cols-2 gap-3">
+                            <label className="space-y-1 text-[11px] text-muted-foreground">
+                              <span>Lunch Start</span>
+                              <input
+                                type="time"
+                                value={day.lunchStartTime}
+                                onChange={(e) =>
+                                  updateDay(day.dayOfWeek, {
+                                    lunchStartTime: e.target.value,
+                                  })
+                                }
+                                className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                              />
+                            </label>
+                            <label className="space-y-1 text-[11px] text-muted-foreground">
+                              <span>Lunch End</span>
+                              <input
+                                type="time"
+                                value={day.lunchEndTime}
+                                onChange={(e) =>
+                                  updateDay(day.dayOfWeek, {
+                                    lunchEndTime: e.target.value,
+                                  })
+                                }
+                                className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 
                   {isInvalidRange && (
                     <p className="mt-1.5 text-xs text-destructive">
                       End time must be later than start time.
+                    </p>
+                  )}
+                  {lunchError && (
+                    <p className="mt-1.5 text-xs text-destructive">
+                      {lunchError}
                     </p>
                   )}
                 </div>
