@@ -30,6 +30,8 @@ export interface BranchScheduleItem {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
+  lunchStartTime: string | null;
+  lunchEndTime: string | null;
   isActive: boolean;
 }
 
@@ -424,6 +426,8 @@ export interface PublicQueueMeta {
     dayOfWeek: number;
     startTime: string;
     endTime: string;
+    lunchStartTime: string | null;
+    lunchEndTime: string | null;
     isActive: boolean;
   } | null;
   isOpenOnDate: boolean;
