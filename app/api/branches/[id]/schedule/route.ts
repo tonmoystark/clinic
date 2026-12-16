@@ -7,15 +7,45 @@ import {
   handleApiError,
 } from "@/lib/api-response";
 import { logAudit } from "@/lib/audit";
+import {
+  getActiveChamberMinutes,
+  parseTime24hToMinutes,
+} from "@/lib/date";
 import { idSchema, upsertScheduleSchema } from "@/lib/validations";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-function timeToMinutes(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
+function countDaySlots(
+  schedule: {
+    startTime: string;
+    endTime: string;
+    lunchStartTime?: string | null;
+    lunchEndTime?: string | null;
+  },
+  avgConsultMins: number,
+): number {
+  if (avgConsultMins <= 0) return 0;
+
+  const startMins = parseTime24hToMinutes(schedule.startTime, "startTime");
+  const endMins = parseTime24hToMinutes(schedule.endTime, "endTime");
+  if (endMins <= startMins) return 0;
+
+  const lunchStart = schedule.lunchStartTime?.trim();
+  const lunchEnd = schedule.lunchEndTime?.trim();
+
+  if (lunchStart && lunchEnd) {
+    const lunchStartMins = parseTime24hToMinutes(lunchStart, "lunchStartTime");
+    const lunchEndMins = parseTime24hToMinutes(lunchEnd, "lunchEndTime");
+    if (lunchEndMins > lunchStartMins && lunchStartMins > startMins && lunchEndMins < endMins) {
+      const preLunchSlots = Math.floor((lunchStartMins - startMins) / avgConsultMins);
+      const postLunchSlots = Math.floor((endMins - lunchEndMins) / avgConsultMins);
+      return preLunchSlots + postLunchSlots;
+    }
+  }
+
+  return Math.floor((endMins - startMins) / avgConsultMins);
 }
 
 function summarizeSchedules(
@@ -23,6 +53,8 @@ function summarizeSchedules(
     dayOfWeek: number;
     startTime: string;
     endTime: string;
+    lunchStartTime?: string | null;
+    lunchEndTime?: string | null;
     isActive: boolean;
   }>,
   avgConsultMins: number,
@@ -35,13 +67,9 @@ function summarizeSchedules(
   for (const s of schedules) {
     if (!s.isActive) continue;
     activeDaysCount += 1;
-    const durationMins = Math.max(
-      timeToMinutes(s.endTime) - timeToMinutes(s.startTime),
-      0,
-    );
+    const durationMins = getActiveChamberMinutes(s);
     totalWeeklyMinutes += durationMins;
-    const slotsByTime =
-      avgConsultMins > 0 ? Math.floor(durationMins / avgConsultMins) : 0;
+    const slotsByTime = countDaySlots(s, avgConsultMins);
     estimatedWeeklyCapacity += Math.min(slotsByTime, dailyTokenLimit);
   }
 
@@ -145,11 +173,15 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
             dayOfWeek: item.dayOfWeek,
             startTime: item.startTime,
             endTime: item.endTime,
+            lunchStartTime: item.lunchStartTime ?? null,
+            lunchEndTime: item.lunchEndTime ?? null,
             isActive: item.isActive,
           },
           update: {
             startTime: item.startTime,
             endTime: item.endTime,
+            lunchStartTime: item.lunchStartTime ?? null,
+            lunchEndTime: item.lunchEndTime ?? null,
             isActive: item.isActive,
           },
         });
