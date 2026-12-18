@@ -47,6 +47,18 @@ export async function createDoctorNotifications(
 
   const notifications = [];
   for (const admin of admins) {
+    if (params.deduplicationKey) {
+      const deduplicationKey = `${params.deduplicationKey}:${admin.id}`;
+      const existing = await tx.notification.findFirst({
+        where: {
+          recipientUserId: admin.id,
+          deduplicationKey,
+        },
+        select: { id: true },
+      });
+      if (existing) continue;
+    }
+
     try {
       const notification = await tx.notification.create({
         data: {
@@ -74,7 +86,7 @@ export async function createDoctorNotifications(
       ) {
         continue;
       }
-      throw error;
+      console.error("[NOTIFICATION_ERROR] Failed to persist doctor notification:", error);
     }
   }
 
@@ -93,6 +105,17 @@ export async function createPatientNotification(
   });
 
   if (!patient?.userId) return null;
+
+  if (params.deduplicationKey) {
+    const existing = await tx.notification.findFirst({
+      where: {
+        recipientUserId: patient.userId,
+        deduplicationKey: params.deduplicationKey,
+      },
+      select: { id: true },
+    });
+    if (existing) return null;
+  }
 
   try {
     return await tx.notification.create({
@@ -118,7 +141,8 @@ export async function createPatientNotification(
     ) {
       return null;
     }
-    throw error;
+    console.error("[NOTIFICATION_ERROR] Failed to persist patient notification:", error);
+    return null;
   }
 }
 
@@ -126,6 +150,17 @@ export async function createEmployeeNotification(
   tx: Prisma.TransactionClient,
   params: EmployeeNotificationParams,
 ) {
+  if (params.deduplicationKey) {
+    const existing = await tx.notification.findFirst({
+      where: {
+        recipientUserId: params.employeeUserId,
+        deduplicationKey: params.deduplicationKey,
+      },
+      select: { id: true },
+    });
+    if (existing) return null;
+  }
+
   try {
     return await tx.notification.create({
       data: {
@@ -150,7 +185,8 @@ export async function createEmployeeNotification(
     ) {
       return null;
     }
-    throw error;
+    console.error("[NOTIFICATION_ERROR] Failed to persist employee notification:", error);
+    return null;
   }
 }
 
