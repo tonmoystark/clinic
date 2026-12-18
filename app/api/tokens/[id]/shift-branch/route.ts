@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth-guard";
 import {
@@ -20,6 +20,7 @@ import {
   tokenDetailSelect,
 } from "@/lib/token-helpers";
 import { idSchema, shiftBranchSchema } from "@/lib/validations";
+import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -134,9 +135,29 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
             ipAddress,
           });
 
+          const notification = await createPatientNotification(tx, {
+            patientId: sourceToken.patientId,
+            type: "TOKEN_SHIFTED",
+            title: "Token shifted",
+            message: `Token #${sourceToken.tokenNumber} was shifted to a different branch and is now token #${issued.token.tokenNumber}.`,
+            entityType: "Token",
+            entityId: issued.token.id,
+            payload: {
+              sourceTokenId: sourceToken.id,
+              newTokenId: issued.token.id,
+              fromBranchId: sourceToken.branchId,
+              toBranchId: issued.token.branchId,
+              oldTokenNumber: sourceToken.tokenNumber,
+              newTokenNumber: issued.token.tokenNumber,
+              appointmentDate: toDateStr,
+            },
+            deduplicationKey: `TOKEN_SHIFTED:${sourceToken.id}:${issued.token.id}`,
+          });
+
           return {
             previousToken: failedSourceToken,
             newToken: issued.token,
+            notification,
             fromBranchId: sourceToken.branchId,
             toBranchId: issued.token.branchId,
             fromDateStr,
@@ -179,6 +200,9 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
         }
 
         await Promise.all(broadcasts);
+        after(async () => {
+          await deliverNotificationRealtime(result.notification);
+        });
 
         return apiSuccess(
           {

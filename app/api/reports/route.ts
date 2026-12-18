@@ -11,6 +11,8 @@ import { logAudit } from "@/lib/audit";
 import { normalizeAppointmentDate } from "@/lib/date";
 import { reportQuerySchema, saveReportSchema } from "@/lib/validations";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { after } from "next/server";
 
 const reportSelect = {
   id: true,
@@ -248,10 +250,30 @@ export async function POST(req: NextRequest) {
         ipAddress,
       });
 
-      return created;
+      const notification = await createPatientNotification(tx, {
+        patientId: resolvedPatientId,
+        type: "REPORT_UPLOADED",
+        title: "Report uploaded",
+        message: `A diagnostic report (${created.title}) was uploaded to your profile.`,
+        entityType: "MedicalReport",
+        entityId: created.id,
+        payload: {
+          reportId: created.id,
+          title: created.title,
+          reportType: created.reportType,
+          fileFormat: created.fileFormat,
+        },
+        deduplicationKey: `REPORT_UPLOADED:${created.id}`,
+      });
+
+      return { report: created, notification };
     });
 
-    return apiCreated(report);
+    after(async () => {
+      await deliverNotificationRealtime(report.notification);
+    });
+
+    return apiCreated(report.report);
   } catch (error) {
     return handleApiError(error);
   }

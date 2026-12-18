@@ -22,6 +22,8 @@ import {
   tokenDetailSelect,
 } from "@/lib/token-helpers";
 import { createTokenSchema, tokenQuerySchema } from "@/lib/validations";
+import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { after } from "next/server";
 import type {
   BookingSource,
   TokenStatus,
@@ -254,7 +256,24 @@ export async function POST(req: NextRequest) {
             ipAddress,
           });
 
-          return issued;
+          const notification = await createPatientNotification(tx, {
+            patientId: resolvedPatientId,
+            type: "TOKEN_BOOKED",
+            title: "Token booked",
+            message: `Token #${issued.token.tokenNumber} was booked for ${issued.dateStr} at ${issued.token.branchId}.`,
+            entityType: "Token",
+            entityId: issued.token.id,
+            payload: {
+              tokenId: issued.token.id,
+              tokenNumber: issued.token.tokenNumber,
+              branchId: issued.token.branchId,
+              appointmentDate: issued.dateStr,
+              scheduledTime: issued.token.scheduledTime,
+            },
+            deduplicationKey: `TOKEN_BOOKED:${issued.token.id}`,
+          });
+
+          return { ...issued, notification };
         });
 
         await broadcastBranchEvent(
@@ -268,6 +287,9 @@ export async function POST(req: NextRequest) {
             visitType: result.token.visitType,
           },
         );
+        after(async () => {
+          await deliverNotificationRealtime(result.notification);
+        });
 
         return apiCreated(result.token, {
           date: result.dateStr,

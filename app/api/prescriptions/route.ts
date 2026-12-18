@@ -25,6 +25,8 @@ import {
   prescriptionQuerySchema,
 } from "@/lib/validations";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { after } from "next/server";
 
 export async function GET(req: NextRequest) {
   try {
@@ -263,12 +265,32 @@ export async function POST(req: NextRequest) {
             ipAddress,
           });
 
-          return rx;
+          const notification = await createPatientNotification(tx, {
+            patientId: token.patientId,
+            type: "PRESCRIPTION_CREATED",
+            title: "Prescription created",
+            message: `A prescription (${rx.prescriptionCode}) was created for you.`,
+            entityType: "Prescription",
+            entityId: rx.id,
+            payload: {
+              prescriptionId: rx.id,
+              prescriptionCode: rx.prescriptionCode,
+              tokenId: token.id,
+              branchId: token.branchId,
+            },
+            deduplicationKey: `PRESCRIPTION_CREATED:${rx.id}`,
+          });
+
+          return { prescription: rx, notification };
+        });
+
+        after(async () => {
+          await deliverNotificationRealtime(created.notification);
         });
 
         return apiCreated({
-          ...created,
-          ...getPrescriptionLockInfo(created),
+          ...created.prescription,
+          ...getPrescriptionLockInfo(created.prescription),
         });
       } catch (error) {
         if (

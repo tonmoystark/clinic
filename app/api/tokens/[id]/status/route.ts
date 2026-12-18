@@ -11,6 +11,7 @@ import { toAppointmentDateString } from "@/lib/date";
 import { broadcastBranchEvent } from "@/lib/pusher-server";
 import { tokenDetailSelect } from "@/lib/token-helpers";
 import { idSchema, updateTokenStatusSchema } from "@/lib/validations";
+import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -50,6 +51,7 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
           previousStatus: existing.status,
           dateStr,
           changed: false,
+          notifications: [],
         };
       }
 
@@ -145,11 +147,99 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
         updatedAt: updatedScalars.updatedAt,
       };
 
+      const notifications = [];
+
+      if (
+        input.status === "IN_ROOM" ||
+        input.status === "CHECKED" ||
+        input.status === "ABSENT" ||
+        input.status === "FAILED"
+      ) {
+        const type =
+          input.status === "IN_ROOM"
+            ? ("TOKEN_IN_ROOM" as const)
+            : input.status === "CHECKED"
+              ? ("TOKEN_CHECKED" as const)
+              : input.status === "ABSENT"
+                ? ("TOKEN_ABSENT" as const)
+                : ("TOKEN_FAILED" as const);
+
+        const title =
+          input.status === "IN_ROOM"
+            ? "You are now in room"
+            : input.status === "CHECKED"
+              ? "Consultation completed"
+              : `Token marked ${input.status}`;
+
+        const statusNotification = await createPatientNotification(tx, {
+          patientId: existing.patientId,
+          type,
+          title,
+          message:
+            input.status === "IN_ROOM"
+              ? `Token #${existing.tokenNumber} is now IN_ROOM.`
+              : input.status === "CHECKED"
+                ? `Token #${existing.tokenNumber} has been CHECKED.`
+                : `Token #${existing.tokenNumber} was marked ${input.status}.`,
+          entityType: "Token",
+          entityId: existing.id,
+          payload: {
+            tokenId: existing.id,
+            tokenNumber: existing.tokenNumber,
+            status: input.status,
+          },
+          deduplicationKey: `${type}:${existing.id}:${dateStr}`,
+        });
+
+        if (statusNotification) notifications.push(statusNotification);
+      }
+
+      if (input.status === "IN_ROOM" || input.status === "CHECKED") {
+        const upcomingAhead = await tx.token.findMany({
+          where: {
+            branchId: existing.branchId,
+            appointmentDate: existing.appointmentDate,
+            status: "UPCOMING",
+            tokenNumber: { gt: existing.tokenNumber },
+          },
+          orderBy: { tokenNumber: "asc" },
+          take: 3,
+          select: {
+            id: true,
+            patientId: true,
+            tokenNumber: true,
+          },
+        });
+
+        const target = upcomingAhead[2];
+        if (target) {
+          const proximityNotification = await createPatientNotification(tx, {
+            patientId: target.patientId,
+            type: "TOKEN_THREE_AHEAD",
+            title: "You are three tokens ahead",
+            message: `Token #${target.tokenNumber} is now three active tokens ahead of the current queue position.`,
+            entityType: "Token",
+            entityId: target.id,
+            payload: {
+              tokenId: target.id,
+              tokenNumber: target.tokenNumber,
+              branchId: existing.branchId,
+              appointmentDate: dateStr,
+              triggeredByTokenId: existing.id,
+            },
+            deduplicationKey: `TOKEN_THREE_AHEAD:${target.id}:${dateStr}`,
+          });
+
+          if (proximityNotification) notifications.push(proximityNotification);
+        }
+      }
+
       return {
         token: updated,
         previousStatus: existing.status,
         dateStr,
         changed: true,
+        notifications,
       };
     });
 
@@ -165,6 +255,12 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
             previousStatus: result.previousStatus,
             newStatus: result.token.status,
           },
+        );
+
+        await Promise.all(
+          result.notifications.map((notification) =>
+            deliverNotificationRealtime(notification),
+          ),
         );
       });
     }
