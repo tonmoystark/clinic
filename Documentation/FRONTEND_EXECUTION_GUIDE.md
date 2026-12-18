@@ -140,17 +140,17 @@ Complete the doctor's clinical and governance workflows:
 ### Phase 8: In-App Notification Center
 Build the notification experience after the existing dashboard shell and shared Pusher infrastructure are stable:
 
-- [ ] **Shared Notification Types (`hooks/queries/types.ts`)** — Add notification type, payload, read state, entity reference, timestamps, pagination metadata, and unread-count response types.
-- [ ] **`hooks/queries/use-notifications.ts`** — Implement:
+- [x] **Shared Notification Types (`hooks/queries/types.ts`)** — Add notification type, payload, read state, entity reference, timestamps, pagination metadata, and unread-count response types.
+- [x] **`hooks/queries/use-notifications.ts`** — Implement:
   - `useNotifications(filters)` → `GET /api/notifications`
   - `useUnreadNotificationCount()` → `GET /api/notifications/unread-count`
   - `useMarkNotificationRead()` → `PATCH /api/notifications/[id]/read`
   - `useMarkAllNotificationsRead()` → `PATCH /api/notifications/read-all`
-- [ ] **`components/layout/NotificationCenter.tsx`** — Add a top-header notification bell with unread badge, filterable list/drawer, relative timestamps, unread styling, entity/status indicators, pagination, and **Mark all as read**.
-- [ ] **Private Pusher Integration** — Complete recipient-private channel authorization and subscribe the authenticated dashboard shell to `private-notifications-${userId}`.
-- [ ] **Live Cache & Toast Behavior** — Handle `notification:new` by invalidating notification list/unread-count queries and showing a concise Base UI toast without duplicating persisted rows.
-- [ ] **Role-Specific Entry State** — Render the same notification center in doctor, employee, and patient shells; adapt no route permissions and show only server-scoped recipient notifications.
-- [ ] **Verification** — Test unread count, individual read, mark-all-read, private-channel isolation, Pusher fallback, and notification appearance for each role trigger.
+- [x] **`components/layout/NotificationCenter.tsx`** — Add a top-header notification bell with unread badge, filterable list/drawer, relative timestamps, unread styling, entity/status indicators, pagination, and **Mark all as read**.
+- [x] **Private Pusher Integration** — Complete recipient-private channel authorization and subscribe the authenticated dashboard shell to `private-notifications-${userId}`.
+- [x] **Live Cache & Toast Behavior** — Handle `notification:new` by invalidating notification list/unread-count queries and showing a concise Base UI toast without duplicating persisted rows.
+- [x] **Role-Specific Entry State** — Render the same notification center in doctor, employee, and patient shells; adapt no route permissions and show only server-scoped recipient notifications.
+- [x] **Verification** — Test unread count, individual read, mark-all-read, private-channel isolation, Pusher fallback, and notification appearance for each role trigger.
 
 ---
 
