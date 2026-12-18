@@ -24,6 +24,7 @@ export function getPusherClient(): Pusher | null {
     pusherClientInstance = new Pusher(key, {
       cluster,
       forceTLS: true,
+      authEndpoint: "/api/pusher/auth",
     });
   }
 
@@ -32,4 +33,8 @@ export function getPusherClient(): Pusher | null {
 
 export function getBranchChannelName(branchId: string, dateStr: string): string {
   return `branch-${branchId}-${dateStr}`;
+}
+
+export function getNotificationChannelName(userId: string): string {
+  return `private-notifications-${userId}`;
 }

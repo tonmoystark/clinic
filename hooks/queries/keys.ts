@@ -42,4 +42,9 @@ export const queryKeys = {
 
   auditLogsAll: ["audit-logs"] as const,
   auditLogs: (filters?: QueryFilterMap) => ["audit-logs", filters ?? {}] as const,
+
+  notificationsAll: ["notifications"] as const,
+  notifications: (filters?: QueryFilterMap) =>
+    ["notifications", filters ?? {}] as const,
+  notificationUnreadCount: ["notifications", "unread-count"] as const,
 };

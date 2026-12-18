@@ -60,6 +60,48 @@ export function getBranchChannelName(branchId: string, dateStr: string): string 
   return `branch-${branchId}-${dateStr}`;
 }
 
+export function getNotificationChannelName(userId: string): string {
+  return `private-notifications-${userId}`;
+}
+
+export interface NotificationRealtimePayload {
+  notificationId: string;
+  type: string;
+  title: string;
+  message: string;
+  entityType: string | null;
+  entityId: string | null;
+  payload: unknown;
+  createdAt: string;
+}
+
+export async function broadcastNotificationEvent(
+  userId: string,
+  payload: NotificationRealtimePayload,
+): Promise<boolean> {
+  if (!pusherServer) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[PUSHER_SKIPPED] Missing Pusher env vars; skipped "notification:new" for user ${userId}.`,
+      );
+    }
+    return false;
+  }
+
+  const channel = getNotificationChannelName(userId);
+
+  try {
+    await pusherServer.trigger(channel, "notification:new", payload);
+    return true;
+  } catch (error) {
+    console.error(
+      `[PUSHER_ERROR] Failed to broadcast "notification:new" on ${channel}:`,
+      error,
+    );
+    return false;
+  }
+}
+
 /**
  * Broadcasts a real-time event to `branch-{branchId}-{YYYY-MM-DD}`.
  * Never throws so a Pusher outage or unconfigured env in local dev

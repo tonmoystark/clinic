@@ -21,7 +21,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <LiveQueueSyncProvider role={user.role} />
+      <LiveQueueSyncProvider role={user.role} userId={user.id} />
 
       <AppSidebar role={user.role} />
 
