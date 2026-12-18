@@ -6,7 +6,7 @@
 ---
 
 ## 1. Golden Rule of Build Order
-Never build feature pages before the shared data layer, state store, and role-protected layouts exist. Build from the **inside out** in 7 strict phases so every screen shares the same API client, TanStack Query keys, Pusher invalidation, bilingual helpers, and clinical design tokens:
+Never build feature pages before the shared data layer, state store, and role-protected layouts exist. Build from the **inside out** in 8 strict phases so every screen shares the same API client, TanStack Query keys, queue/Pusher invalidation, notification handling, bilingual helpers, and clinical design tokens:
 
 1. **Phase 1:** Packages, Clinical Theme, Fonts, Client Store & Core Client Infrastructure (`lib/`, `stores/`, `components/providers/`)
 2. **Phase 2 (Backend Layer 5):** Centralized Query Key Factory, TanStack Query Hooks & Real-Time Pusher Sync (`hooks/queries/`, `hooks/use-live-queue-sync.ts`)
@@ -15,6 +15,7 @@ Never build feature pages before the shared data layer, state store, and role-pr
 5. **Phase 5:** Live Token Engine UI, Walk-In Desk & Waiting Room TV Display (`doctor`, `employee`, `queue-display/[branchId]`)
 6. **Phase 6:** Patient Self-Service Portal (`patient`, `patient/book`, `patient/profile`, `patient/prescriptions`, `patient/reports`)
 7. **Phase 7:** Split-Screen Consultation, A4 Prescription Print, Supervised Edit Approvals & Audit Logs (`doctor/consult/[tokenId]`, `doctor/patients`, `doctor/edit-requests`, `doctor/audit-logs`)
+8. **Phase 8:** In-App Notification Center (shared top-header bell, unread count, read actions, and private Pusher notifications)
 
 ---
 
@@ -47,7 +48,8 @@ Install packages and set up client-only infrastructure before writing hooks or p
 ### Phase 2: Layer 5 — TanStack Query Hooks & Real-Time Sync (`hooks/`)
 Build all query and mutation hooks once so UI components stay clean and declarative:
 
-- [x] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`).
+- [x] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`, `notifications`, `notificationUnreadCount`).
+- [ ] **Notification query hooks** — Add typed hooks for `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/[id]/read`, and `PATCH /api/notifications/read-all`.
 - [x] **`hooks/queries/use-branches.ts`** — `useBranches(date, includeInactive)`, `useBranchDetail(id, date)`, `useBranchSchedule(id)`, `useCreateBranch()`, `useUpdateBranch()`, `useUpsertBranchSchedule()`.
 - [x] **`hooks/queries/use-employees.ts`** — `useEmployees(filters)`, `useCreateEmployee()`, `useUpdateEmployeeStatus()`.
 - [x] **`hooks/queries/use-patients.ts`** — `usePatients(filters)`, `usePatientDetail(id)`, `usePatientMe()`, `useCreateWalkInPatient()`, `useUpdatePatientMe()`, `useUpdatePatient()`, `useEditRequests(filters)`, `useCreateEditRequest()`, `useReviewEditRequest()`.
@@ -56,6 +58,7 @@ Build all query and mutation hooks once so UI components stay clean and declarat
 - [x] **`hooks/queries/use-reports.ts`** — `useReports(filters)` + `useUploadReport()` (3-step orchestrated mutation: `POST /api/reports/sign-upload` → direct XHR/fetch upload to Cloudinary with progress callback → `POST /api/reports`).
 - [x] **`hooks/queries/use-audit-logs.ts`** — `useAuditLogs(filters)`.
 - [x] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
+- [ ] **`hooks/use-live-notifications.ts`** — Subscribes to private Pusher channel `private-notifications-${userId}` for `notification:new`; invalidates notification list/unread-count queries and shows a concise toast.
 
 ---
 
@@ -73,7 +76,7 @@ Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents
 - [x] **Shared Layout Components (`components/layout/`):**
   - `AppSidebar.tsx` — Role-filtered navigation links + active route highlight + mobile drawer.
   - `TopHeader.tsx` — Persistent Branch Switcher (`useBranches` + auto-select first active branch in Zustand), Date Picker, Language Toggle (`EN` / `বাংলা`), `Ctrl+K` quick-search trigger (staff/doctor only), and User Menu with `<LogoutButton />`.
-  - `LiveQueueSyncProvider.tsx` — Mounts `useLiveQueueSync(activeBranchId, activeDate)` globally for `(dashboard)`.
+  - `LiveQueueSyncProvider.tsx` — Mounts queue `useLiveQueueSync(activeBranchId, activeDate)` and private `useLiveNotifications(userId)` synchronization globally for `(dashboard)`.
 - [x] **`components/patients/PatientSearchCommand.tsx`** — Global `Ctrl+K` / `Cmd+K` shadcn `<Command />` palette searching `GET /api/patients?search=...` by name, phone, or `PT-YYYY-XXXX` code and jumping straight to the patient dossier.
 
 ---
@@ -134,6 +137,21 @@ Complete the doctor's clinical and governance workflows:
 - [x] **`app/(dashboard)/doctor/edit-requests/page.tsx` & `components/patients/EditDiffReviewCard.tsx`** — Pending/Approved/Rejected tabs (`meta.counts`), side-by-side **Current vs. Proposed** diff table, employee reason, optional `reviewNote`, and **Approve / Reject** actions (`PATCH /api/patients/edit-requests/[id]/review`).
 - [x] **`app/(dashboard)/doctor/audit-logs/page.tsx`** — Paginated compliance viewer (`GET /api/audit-logs`) with `actorRole`, `entityType`, `action`, and `Asia/Dhaka` date-range filters, summary KPI cards (`meta.summary`), and expandable JSON `beforeState` / `afterState` diff drawer.
 
+### Phase 8: In-App Notification Center
+Build the notification experience after the existing dashboard shell and shared Pusher infrastructure are stable:
+
+- [ ] **Shared Notification Types (`hooks/queries/types.ts`)** — Add notification type, payload, read state, entity reference, timestamps, pagination metadata, and unread-count response types.
+- [ ] **`hooks/queries/use-notifications.ts`** — Implement:
+  - `useNotifications(filters)` → `GET /api/notifications`
+  - `useUnreadNotificationCount()` → `GET /api/notifications/unread-count`
+  - `useMarkNotificationRead()` → `PATCH /api/notifications/[id]/read`
+  - `useMarkAllNotificationsRead()` → `PATCH /api/notifications/read-all`
+- [ ] **`components/layout/NotificationCenter.tsx`** — Add a top-header notification bell with unread badge, filterable list/drawer, relative timestamps, unread styling, entity/status indicators, pagination, and **Mark all as read**.
+- [ ] **Private Pusher Integration** — Complete recipient-private channel authorization and subscribe the authenticated dashboard shell to `private-notifications-${userId}`.
+- [ ] **Live Cache & Toast Behavior** — Handle `notification:new` by invalidating notification list/unread-count queries and showing a concise Base UI toast without duplicating persisted rows.
+- [ ] **Role-Specific Entry State** — Render the same notification center in doctor, employee, and patient shells; adapt no route permissions and show only server-scoped recipient notifications.
+- [ ] **Verification** — Test unread count, individual read, mark-all-read, private-channel isolation, Pusher fallback, and notification appearance for each role trigger.
+
 ---
 
 ## 3. Quality & Verification Gate (Run After Each Phase)
@@ -143,6 +161,7 @@ Before moving to the next phase, confirm:
 3. **Role isolation check:** Verify `DOCTOR_ADMIN`, `EMPLOYEE`, and `PATIENT` cannot access each other's route groups and redirect cleanly.
 4. **Bilingual & responsive check:** Toggle `EN` ↔ `বাংলা` and test mobile (`375px`) + desktop (`1280px+`) layouts.
 5. **Real-time check (Phases 5+):** Open Doctor/Employee desk and Patient portal side-by-side in two browsers to confirm Pusher events invalidate queues live.
+6. **Notification check (Phase 8):** Trigger one patient, employee, and doctor/admin notification and verify private-channel delivery, unread count, individual read, mark-all-read, and persisted REST retrieval.
 
 ---
 

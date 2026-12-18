@@ -11,8 +11,8 @@ The frontend is a high-speed, bilingual (**English & বাংলা**), role-ad
 
 It serves three distinct user experiences under a unified design system:
 1. **Doctor / Admin Command Center (`DOCTOR_ADMIN`):** Rapid clinical consultation workspace, live multi-branch queue control, structured prescription builder with one-click A4 printing, employee governance, demographic edit approvals, and audit log inspection.
-2. **Staff / Compounder Reception Desk (`EMPLOYEE`):** High-throughput walk-in token registration, live waiting room queue triage (`IN_ROOM`, `CHECKED`, `ABSENT`), cross-branch patient transfers, and demographic edit-request submission.
-3. **Patient Self-Service Portal (`PATIENT`):** Frictionless online appointment booking, privacy-masked live queue tracker ("How many patients ahead of me?"), diagnostic report uploader (Cloudinary), and digital prescription archive.
+2. **Staff / Compounder Reception Desk (`EMPLOYEE`):** High-throughput walk-in token registration, live waiting room queue triage (`IN_ROOM`, `CHECKED`, `ABSENT`), cross-branch patient transfers, demographic edit-request submission, and role-specific account/branch notifications.
+3. **Patient Self-Service Portal (`PATIENT`):** Frictionless online appointment booking, privacy-masked live queue tracker ("How many patients ahead of me?"), diagnostic report uploader (Cloudinary), digital prescription archive, and real-time token/clinical notifications.
 
 ---
 
@@ -24,14 +24,15 @@ It serves three distinct user experiences under a unified design system:
 | **Routing & Layouts** | Next.js App Router | Role-based route groups (`(auth)`, `(dashboard)`) with `<Suspense>` Server Component layout session & role guards (Next.js 16 `cacheComponents` compatible) |
 | **UI Component System** | **shadcn/ui** + Lucide Icons | Pre-installed accessible primitives in `components/ui/` (Dialogs, Drawers, Data Tables, Command Palette, Badges, Base UI Toasts) |
 | **Server State & Cache** | **TanStack Query v5** | All `GET` queries and `POST/PATCH/PUT` mutations against `/api/**`; optimistic updates & cache invalidation |
-| **Real-Time Sync** | **Pusher JS (`pusher-js`)** | Subscribes to `branch-{branchId}-{YYYY-MM-DD}` and invalidates TanStack Query keys on `token:created`, `token:updated`, `token:shifted` |
+| **Real-Time Sync** | **Pusher JS (`pusher-js`)** | Subscribes to public queue channels and recipient-private notification channels; invalidates queue and notification TanStack Query keys |
+| **Notifications** | TanStack Query + Pusher + Base UI Toast | Displays persisted recipient-scoped notifications, unread counts, mark-read actions, and live `notification:new` toasts |
 | **Client & Draft State** | **Zustand** (with `persist`) | Active `selectedBranchId`, `selectedDate`, bilingual `locale` (`en` \| `bn`), sidebar state, and unsaved Prescription Builder drafts |
 | **Forms & Validation** | React Hook Form + **Zod** | Reuses backend Zod schemas (`lib/validations/*`) for instant client-side field validation |
 | **Printing & Exports** | **`react-to-print`** | Renders clean, A4-formatted bilingual clinical prescriptions without browser chrome |
 | **File Uploads** | **Cloudinary Direct Upload** | Fetches signature from `POST /api/reports/sign-upload`, uploads directly to Cloudinary, then saves metadata via `POST /api/reports` |
 
 ### 2.2 State Separation Rule
-- **Never duplicate API data in Zustand.** TanStack Query is the single source of truth for tokens, patients, branches, prescriptions, and audit logs.
+- **Never duplicate API data in Zustand.** TanStack Query is the single source of truth for tokens, patients, branches, prescriptions, audit logs, and notifications.
 - **Zustand stores only browser-local UI state:**
   - `activeBranchId: string | null`
   - `activeDate: string` (`YYYY-MM-DD`)
@@ -67,6 +68,7 @@ To stand out from generic admin templates and feel trustworthy in a Bangladeshi 
    - Pair `Plus Jakarta Sans` (English) with `Hind Siliguri` (Bangla) with `line-height: 1.65` in Bangla mode.
    - Format token numbers and stats using `new Intl.NumberFormat('bn-BD')` when Bangla is active (`টোকেন #১২`), while keeping medicine brand names (`Tab. Napa Extend 665mg`) in English on printed prescriptions for pharmacy safety.
 6. **Command Palette (`Ctrl+K` / `Cmd+K`):** Using shadcn's `<Command />` component, allow Doctor and Staff to search any patient by phone number (`017...`) or patient code (`PT-2026-...`) from anywhere in the app.
+7. **Notification Center:** Every authenticated role has a bell control in the top header showing the live unread count, paginated recent notifications, read/unread styling, and a **Mark all as read** action.
 
 ---
 
@@ -145,6 +147,22 @@ app/
    - View past prescriptions and print clean A4 copies anytime.
    - Upload lab PDFs/images via drag-and-drop dropzone (progress bar during direct Cloudinary upload, followed by `POST /api/reports` mutation).
 
+### 5.4 Notification Center (All Roles)
+1. **Shared Top-Header Experience:**
+   - The notification bell loads the unread count from `GET /api/notifications/unread-count`.
+   - Opening the center loads `GET /api/notifications?page=...&limit=...` with optional `isRead=true|false` and `type` filters.
+   - Individual notifications can be marked read through `PATCH /api/notifications/[id]/read`.
+   - **Mark all as read** calls `PATCH /api/notifications/read-all`.
+   - Rows show unread styling, title, message, locale-aware time, and a relevant entity/status badge.
+2. **Role-Specific Notifications:**
+   - Doctor/Admin: edit requests, daily capacity reached, patient report uploads, and `ABSENT`/`FAILED` tokens.
+   - Employee: approval/suspension, assigned-branch schedule changes, and tokens shifted into their branch.
+   - Patient: booking, `IN_ROOM`, three-token-ahead, `CHECKED`, `ABSENT`/`FAILED`, branch shift, prescription, and report events.
+3. **Real-Time Behavior:**
+   - Clients subscribe to private Pusher channel `private-notifications-{userId}` and handle `notification:new`.
+   - The event invalidates notification list/unread-count queries and shows a concise toast.
+   - REST APIs remain the source of truth, so Pusher outages do not affect persisted notification retrieval.
+
 ---
 
 ## 6. TanStack Query & Pusher Integration Specification
@@ -177,6 +195,9 @@ export const queryKeys = {
     ['reports', filters] as const,
   auditLogs: (filters?: Record<string, string | number | undefined>) =>
     ['audit-logs', filters] as const,
+  notifications: (filters?: Record<string, string | number | undefined>) =>
+    ['notifications', filters] as const,
+  notificationUnreadCount: ['notifications', 'unread-count'] as const,
 };
 ```
 
@@ -185,6 +206,14 @@ Mounted inside `(dashboard)/layout.tsx` and `/queue-display/[branchId]`:
 - Subscribes to Pusher channel `branch-${activeBranchId}-${activeDate}`.
 - Listens to `token:created`, `token:updated`, and `token:shifted`.
 - On any event, invalidates `queryKeys.tokens`, `queryKeys.publicQueue`, and `queryKeys.tokenStats`, and plays a subtle, optional audio chime on the Reception/Waiting Room screen when a token transitions to `IN_ROOM`.
+
+### 6.3 Real-Time Notification Hook (`useLiveNotifications`)
+Mounted inside the authenticated dashboard shell:
+- Subscribes through Pusher private-channel authentication to `private-notifications-${userId}`.
+- Listens to `notification:new`.
+- Invalidates `queryKeys.notifications` and `queryKeys.notificationUnreadCount`.
+- Displays a short toast using the event title/message.
+- Does not append duplicate notification rows itself; the REST notification list remains the persisted source of truth.
 
 ---
 
@@ -196,7 +225,8 @@ components/
 ├── layout/
 │   ├── AppSidebar.tsx            # Role-filtered navigation links
 │   ├── TopHeader.tsx             # Branch switcher, Date picker, Language toggle (EN/বাংলা), User menu
-│   └── LiveQueueSyncProvider.tsx # Pusher channel listener + TanStack Query invalidator
+│   ├── NotificationCenter.tsx    # Unread bell, notification list, and read actions
+│   └── LiveQueueSyncProvider.tsx # Queue + private notification Pusher listeners
 ├── tokens/
 │   ├── TokenStatusBadge.tsx      # Semantic color-coded status + NEW/OLD pill
 │   ├── StaffTokenTable.tsx       # Doctor & Employee actionable queue table
