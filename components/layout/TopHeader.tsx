@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationCenter } from "@/components/layout/NotificationCenter";
 import { useBranches } from "@/hooks/queries";
 import { useAppStore } from "@/stores/use-app-store";
 import { formatDhakaDateString } from "@/lib/date";
@@ -156,6 +157,7 @@ export function TopHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2">
+        <NotificationCenter />
         {user.role !== "PATIENT" && (
           <>
             <Button
