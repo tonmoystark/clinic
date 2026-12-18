@@ -21,6 +21,7 @@ import {
 } from "@/lib/token-helpers";
 import { idSchema, shiftBranchSchema } from "@/lib/validations";
 import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { createEmployeeNotification } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -154,10 +155,46 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
             deduplicationKey: `TOKEN_SHIFTED:${sourceToken.id}:${issued.token.id}`,
           });
 
+          const targetEmployees = await tx.employeeProfile.findMany({
+            where: {
+              branchId: issued.token.branchId,
+              status: "ACTIVE",
+            },
+            select: {
+              id: true,
+              userId: true,
+            },
+          });
+
+          const employeeNotifications = [];
+          for (const employee of targetEmployees) {
+            const employeeNotification = await createEmployeeNotification(tx, {
+              employeeUserId: employee.userId,
+              type: "TOKEN_SHIFTED_INTO_BRANCH",
+              title: "Token shifted into your branch",
+              message: `Token #${issued.token.tokenNumber} was shifted into ${issued.token.branchId}.`,
+              entityType: "Token",
+              entityId: issued.token.id,
+              payload: {
+                sourceTokenId: sourceToken.id,
+                newTokenId: issued.token.id,
+                fromBranchId: sourceToken.branchId,
+                toBranchId: issued.token.branchId,
+                newTokenNumber: issued.token.tokenNumber,
+                appointmentDate: toDateStr,
+              },
+              deduplicationKey: `TOKEN_SHIFTED_INTO_BRANCH:${issued.token.id}`,
+            });
+            if (employeeNotification) {
+              employeeNotifications.push(employeeNotification);
+            }
+          }
+
           return {
             previousToken: failedSourceToken,
             newToken: issued.token,
             notification,
+            employeeNotifications,
             fromBranchId: sourceToken.branchId,
             toBranchId: issued.token.branchId,
             fromDateStr,
@@ -202,6 +239,11 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
         await Promise.all(broadcasts);
         after(async () => {
           await deliverNotificationRealtime(result.notification);
+          await Promise.all(
+            result.employeeNotifications.map((employeeNotification) =>
+              deliverNotificationRealtime(employeeNotification),
+            ),
+          );
         });
 
         return apiSuccess(

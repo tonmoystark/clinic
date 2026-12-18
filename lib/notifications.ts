@@ -12,6 +12,17 @@ interface PatientNotificationParams {
   deduplicationKey?: string;
 }
 
+interface EmployeeNotificationParams {
+  employeeUserId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityType?: string;
+  entityId?: string;
+  payload?: Record<string, unknown>;
+  deduplicationKey?: string;
+}
+
 export async function createPatientNotification(
   tx: Prisma.TransactionClient,
   params: PatientNotificationParams,
@@ -30,6 +41,38 @@ export async function createPatientNotification(
       data: {
         recipientUserId: patient.userId,
         recipientRole: "PATIENT",
+        type: params.type,
+        title: params.title,
+        message: params.message,
+        entityType: params.entityType ?? null,
+        entityId: params.entityId ?? null,
+        payload:
+          params.payload === undefined
+            ? undefined
+            : (params.payload as Prisma.InputJsonValue),
+        deduplicationKey: params.deduplicationKey ?? null,
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function createEmployeeNotification(
+  tx: Prisma.TransactionClient,
+  params: EmployeeNotificationParams,
+) {
+  try {
+    return await tx.notification.create({
+      data: {
+        recipientUserId: params.employeeUserId,
+        recipientRole: "EMPLOYEE",
         type: params.type,
         title: params.title,
         message: params.message,

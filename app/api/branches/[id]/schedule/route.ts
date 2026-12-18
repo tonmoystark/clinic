@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth-guard";
 import {
@@ -12,6 +12,7 @@ import {
   parseTime24hToMinutes,
 } from "@/lib/date";
 import { idSchema, upsertScheduleSchema } from "@/lib/validations";
+import { createEmployeeNotification, deliverNotificationRealtime } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -203,7 +204,45 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
         ipAddress: authResult.ipAddress,
       });
 
-      return { branch, updatedSchedules };
+      const assignedEmployees = await tx.employeeProfile.findMany({
+        where: {
+          branchId,
+          status: "ACTIVE",
+        },
+        select: {
+          id: true,
+          userId: true,
+        },
+      });
+
+      const notifications = [];
+      for (const employee of assignedEmployees) {
+        const notification = await createEmployeeNotification(tx, {
+          employeeUserId: employee.userId,
+          type: "BRANCH_SCHEDULE_CHANGED",
+          title: "Branch schedule changed",
+          message: `The schedule for ${branch.name} was updated.`,
+          entityType: "BranchSchedule",
+          entityId: branchId,
+          payload: {
+            branchId,
+            branchName: branch.name,
+            schedules: updatedSchedules,
+          },
+          deduplicationKey: `BRANCH_SCHEDULE_CHANGED:${branchId}:${updatedSchedules.map((item) => `${item.dayOfWeek}:${item.startTime}-${item.endTime}`).join("|")}`,
+        });
+        if (notification) notifications.push(notification);
+      }
+
+      return { branch, updatedSchedules, notifications };
+    });
+
+    after(async () => {
+      await Promise.all(
+        result.notifications.map((notification) =>
+          deliverNotificationRealtime(notification),
+        ),
+      );
     });
 
     const summary = summarizeSchedules(

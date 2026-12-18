@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth-guard";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-response";
 import { logAudit } from "@/lib/audit";
 import { idSchema, updateEmployeeStatusSchema } from "@/lib/validations";
+import { createEmployeeNotification, deliverNotificationRealtime } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -152,11 +153,33 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
         ipAddress: authResult.ipAddress,
       });
 
+      const notification = await createEmployeeNotification(tx, {
+        employeeUserId: existing.userId,
+        type: isSuspending ? "EMPLOYEE_SUSPENDED" : "EMPLOYEE_APPROVED",
+        title: isSuspending ? "Employee account suspended" : "Employee account approved",
+        message: isSuspending
+          ? "Your employee account has been suspended."
+          : "Your employee account has been approved and activated.",
+        entityType: "EmployeeProfile",
+        entityId: updated.id,
+        payload: {
+          status: input.status,
+          branchId: updated.branchId,
+          designation: updated.designation,
+        },
+        deduplicationKey: `EMPLOYEE_${isSuspending ? "SUSPENDED" : "APPROVED"}:${updated.id}:${updated.updatedAt.toISOString()}`,
+      });
+
       return {
         employee: updated,
         previousStatus: existing.status,
         revokedSessionsCount,
+        notification,
       };
+    });
+
+    after(async () => {
+      await deliverNotificationRealtime(result.notification);
     });
 
     return apiSuccess(result.employee, {
