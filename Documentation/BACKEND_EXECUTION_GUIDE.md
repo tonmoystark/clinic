@@ -27,6 +27,7 @@ Create these files first before touching `src/app/api/`:
 - [x] **`src/lib/audit.ts`** — `logAudit(tx, params)` function accepting a Prisma transaction client (`tx`) so audit logs commit atomically with business writes.
 - [x] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
 - [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
+- [ ] **Notification utility module** — Add a notification service/helper that creates persisted recipient-scoped records, prevents duplicate trigger delivery, and publishes `notification:new` after the primary mutation succeeds.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
 - [x] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema` (including optional paired `lunchStartTime` / `lunchEndTime` validation: `startTime < lunchStartTime < lunchEndTime < endTime`)
@@ -67,6 +68,18 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - `POST /api/reports/sign-upload` & `GET /api/reports` & `POST /api/reports`
 6. **Module F — Audit Logs:** *(Completed)*
    - `GET /api/audit-logs` (`DOCTOR_ADMIN` paginated viewer)
+
+7. **Module G — In-App Notifications:** *(Planned)*
+   - Add Prisma `Notification` model and migration with recipient, role, type, message, entity reference, read state, payload, and timestamps.
+   - Add Zod notification query/filter schemas.
+   - Implement `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/[id]/read`, and `PATCH /api/notifications/read-all`.
+   - Subscribe authenticated clients to a recipient-private Pusher channel and handle `notification:new`.
+   - Add role-targeted trigger delivery:
+     - Patient: token booked, `IN_ROOM`, three-token-ahead, `CHECKED`, `ABSENT`/`FAILED`, token shifted, prescription created, report uploaded.
+     - Employee: approved/suspended, assigned branch schedule changed, token shifted into assigned branch.
+     - Doctor/Admin: edit request submitted, daily capacity reached, patient report uploaded, token `ABSENT`/`FAILED`.
+   - Store notification delivery atomically with triggering mutations where practical and ensure Pusher/Audit delivery failures do not rollback the primary mutation.
+   - Add duplicate guards for status changes, three-token-ahead delivery, and one-time `(branchId, appointmentDate)` daily-capacity delivery.
 
 ---
 
