@@ -55,6 +55,8 @@ export async function GET(req: NextRequest) {
     const authResult = await withAuth(req, ["DOCTOR_ADMIN", "EMPLOYEE"]);
     if (!authResult.ok) return authResult.response;
 
+    const isEmployee = authResult.user.role === "EMPLOYEE";
+
     const sp = req.nextUrl.searchParams;
     const query = patientSearchQuerySchema.parse({
       search: sp.get("search") ?? undefined,
@@ -77,7 +79,20 @@ export async function GET(req: NextRequest) {
     const [patients, total, genderGroups, walkInCount] = await Promise.all([
       prisma.patientProfile.findMany({
         where,
-        select: patientSelect,
+        select: isEmployee
+          ? {
+              id: true,
+              userId: true,
+              patientCode: true,
+              fullName: true,
+              phone: true,
+              age: true,
+              gender: true,
+              address: true,
+              createdAt: true,
+              updatedAt: true,
+            }
+          : patientSelect,
         orderBy: { createdAt: "desc" },
         skip,
         take: query.limit,
@@ -128,8 +143,12 @@ export async function GET(req: NextRequest) {
       return {
         ...patient,
         isWalkIn: patient.userId === null,
-        checkedVisitsCount,
-        visitType: checkedVisitsCount > 0 ? "OLD" : "NEW",
+        ...(isEmployee
+          ? {}
+          : {
+              checkedVisitsCount,
+              visitType: checkedVisitsCount > 0 ? "OLD" : "NEW",
+            }),
       };
     });
 
@@ -160,6 +179,21 @@ export async function POST(req: NextRequest) {
 
     const body: unknown = await req.json();
     const input = createWalkInPatientSchema.parse(body);
+    const isEmployee = authResult.user.role === "EMPLOYEE";
+    const createSelect = isEmployee
+      ? {
+          id: true,
+          userId: true,
+          patientCode: true,
+          fullName: true,
+          phone: true,
+          age: true,
+          gender: true,
+          address: true,
+          createdAt: true,
+          updatedAt: true,
+        }
+      : patientSelect;
 
     for (let attempt = 1; attempt <= MAX_CODE_RETRY_ATTEMPTS; attempt++) {
       try {
@@ -187,11 +221,11 @@ export async function POST(req: NextRequest) {
               phone: input.phone,
               age: input.age,
               gender: input.gender,
-              bloodGroup: input.bloodGroup ?? null,
+              bloodGroup: isEmployee ? null : (input.bloodGroup ?? null),
               address: input.address ?? null,
-              chronicNotes: input.chronicNotes ?? null,
+              chronicNotes: isEmployee ? null : (input.chronicNotes ?? null),
             },
-            select: patientSelect,
+            select: createSelect,
           });
 
           await logAudit(tx, {

@@ -347,14 +347,6 @@ export function StaffTokenTable({
                           </span>
                         </div>
 
-                        {token.chiefComplaint && (
-                          <p className="line-clamp-1 text-xs text-foreground/80">
-                            <span className="font-medium text-muted-foreground">
-                              Complaint:
-                            </span>{" "}
-                            {token.chiefComplaint}
-                          </p>
-                        )}
                       </div>
                     </div>
 

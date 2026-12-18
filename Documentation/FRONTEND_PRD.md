@@ -94,7 +94,6 @@ app/
 │   ├── employee/                         # Role: EMPLOYEE (ACTIVE)
 │   │   ├── page.tsx                      # Reception Live Queue Board + Walk-in Token Modal
 │   │   ├── patients/page.tsx             # Patient lookup + "Request Data Edit" drawer
-│   │   └── patients/[id]/page.tsx        # Read-only patient dossier, visit history & diagnostic reports viewer
 │   │
 │   └── patient/                          # Role: PATIENT
 │       ├── page.tsx                      # My Active Token card, Live Masked Queue, Quick Book CTA
@@ -134,7 +133,7 @@ app/
    - **Walk-In Token Dialog:** Search existing patient by phone/name/code (`GET /api/patients?search=...`) and issue a token (`POST /api/tokens`), or register a new walk-in patient (`POST /api/patients`) and immediately chain `POST /api/tokens` with the returned `patientId`.
    - **Shift Branch Dialog:** Select target branch and date (`PATCH /api/tokens/[id]/shift-branch`), displaying live remaining capacity before confirming.
 2. **Supervised Patient Edit Drawer (`/employee/patients`):**
-   - Employees see read-only personal fields with a **"Request Edit"** button that opens a form submitting `proposedData` + `reason` to `POST /api/patients/edit-requests`.
+   - Employees see only directory/contact fields. They cannot view dossiers, visit history, prescriptions, or diagnostic reports. A **"Request Edit"** button submits `proposedData` + `reason` to `POST /api/patients/edit-requests`.
 
 ### 5.3 Patient Portal (`PATIENT`)
 1. **Dashboard & Live Queue Tracker (`/patient`):**

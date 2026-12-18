@@ -37,7 +37,7 @@ The backend powers a multi-branch outpatient clinic system supporting three dist
 | :--- | :---: | :---: | :---: |
 | Create / Update Branches & Schedules | Yes | No | No |
 | Add, Approve, or Suspend Employees | Yes | No | No |
-| View All Patients & Full History | Yes | Yes | No (Self only) |
+| View All Patients & Full History | Yes | No (Directory/contact only) | No (Self only) |
 | Edit Patient Demographics Directly | Yes | No (Must submit request) | Self only |
 | Approve / Reject Employee Edit Requests | Yes | No | No |
 | View Detailed Daily Tokens (Names/Phones) | Yes | Yes | No (Masked queue only) |
@@ -45,7 +45,7 @@ The backend powers a multi-branch outpatient clinic system supporting three dist
 | Update Token Status (`IN_ROOM`, `CHECKED`, etc.) | Yes | Yes | No |
 | Shift Patient Token to Another Branch | Yes | Yes | No |
 | Create / Edit / Lock Prescriptions | Yes | No | Read-only (Self) |
-| Upload / View Diagnostic Reports | View All | View All | Upload & View Self |
+| Upload / View Diagnostic Reports | View All | No | Upload & View Self |
 | View System Audit Logs | Yes | No | No |
 
 ---

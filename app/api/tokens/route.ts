@@ -129,7 +129,20 @@ export async function GET(req: NextRequest) {
     const remainingTokens = Math.max(branch.dailyTokenLimit - bookedCount, 0);
     const inRoomToken = tokens.find((t) => t.status === "IN_ROOM") ?? null;
 
-    return apiSuccess(tokens, {
+    const responseTokens =
+      authResult.user.role === "EMPLOYEE"
+        ? tokens.map((token) => ({
+            ...token,
+            chiefComplaint: null,
+            patient: {
+              ...token.patient,
+              bloodGroup: null,
+            },
+            prescription: null,
+          }))
+        : tokens;
+
+    return apiSuccess(responseTokens, {
       meta: {
         branchId: branch.id,
         branchName: branch.name,

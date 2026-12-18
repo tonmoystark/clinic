@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -43,8 +43,13 @@ const REQUEST_STATUS_STYLE: Record<RequestStatus, string> = {
 
 export default function EmployeePatientDossierPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const locale = useAppStore((state) => state.locale);
   const [editModalOpen, setEditModalOpen] = useState(false);
+
+  useEffect(() => {
+    router.replace("/employee/patients");
+  }, [router]);
 
   const {
     data: patientRes,

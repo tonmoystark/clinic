@@ -45,7 +45,7 @@ const patientBaseSelect = {
 
 export async function GET(req: NextRequest, { params }: RouteContext) {
   try {
-    const authResult = await withAuth(req, ["DOCTOR_ADMIN", "EMPLOYEE"]);
+    const authResult = await withAuth(req, ["DOCTOR_ADMIN"]);
     if (!authResult.ok) return authResult.response;
 
     const { id } = await params;

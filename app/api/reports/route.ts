@@ -35,11 +35,7 @@ const reportSelect = {
 
 export async function GET(req: NextRequest) {
   try {
-    const authResult = await withAuth(req, [
-      "DOCTOR_ADMIN",
-      "EMPLOYEE",
-      "PATIENT",
-    ]);
+    const authResult = await withAuth(req, ["DOCTOR_ADMIN", "PATIENT"]);
     if (!authResult.ok) return authResult.response;
 
     const { user } = authResult;

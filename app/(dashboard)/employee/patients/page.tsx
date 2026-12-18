@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
   ClipboardListIcon,
-  EyeIcon,
   FilePenLineIcon,
   PhoneIcon,
   SearchIcon,
   TicketPlusIcon,
   UsersIcon,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -259,12 +257,9 @@ export default function EmployeePatientsPage() {
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`/employee/patients/${patient.id}`}
-                          className="font-semibold text-foreground hover:text-primary hover:underline"
-                        >
+                        <span className="font-semibold text-foreground">
                           {patient.fullName}
-                        </Link>
+                        </span>
                         <Badge variant="outline" className="font-mono text-[11px]">
                           {patient.patientCode}
                         </Badge>
@@ -289,39 +284,10 @@ export default function EmployeePatientsPage() {
                         <span>
                           {patient.age}y • {patient.gender}
                         </span>
-                        {patient.bloodGroup && (
-                          <span>Blood: {patient.bloodGroup}</span>
-                        )}
-                        <span>
-                          Visits:{" "}
-                          <strong className="text-foreground">
-                            {formatNumber(patient.checkedVisitsCount ?? 0, locale)}
-                          </strong>
-                        </span>
-                        <span>
-                          Reports:{" "}
-                          <strong className="text-foreground">
-                            {formatNumber(
-                              patient._count?.medicalReports ?? 0,
-                              locale,
-                            )}
-                          </strong>
-                        </span>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
-                      <Link
-                        href={`/employee/patients/${patient.id}`}
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "sm",
-                          className: "gap-1.5",
-                        })}
-                      >
-                        <EyeIcon className="size-3.5" />
-                        Dossier
-                      </Link>
                       <Button
                         type="button"
                         size="sm"
@@ -457,12 +423,9 @@ export default function EmployeePatientsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         {req.patient && (
-                          <Link
-                            href={`/employee/patients/${req.patient.id}`}
-                            className="font-semibold text-foreground hover:text-primary hover:underline"
-                          >
+                          <span className="font-semibold text-foreground">
                             {req.patient.fullName}
-                          </Link>
+                          </span>
                         )}
                         {req.patient && (
                           <Badge variant="outline" className="font-mono text-xs">
