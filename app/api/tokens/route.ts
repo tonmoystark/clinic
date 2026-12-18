@@ -22,7 +22,7 @@ import {
   tokenDetailSelect,
 } from "@/lib/token-helpers";
 import { createTokenSchema, tokenQuerySchema } from "@/lib/validations";
-import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { createDoctorNotifications, createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
 import { after } from "next/server";
 import type {
   BookingSource,
@@ -273,7 +273,25 @@ export async function POST(req: NextRequest) {
             deduplicationKey: `TOKEN_BOOKED:${issued.token.id}`,
           });
 
-          return { ...issued, notification };
+          const capacityNotifications =
+            issued.remainingTokens === 0
+              ? await createDoctorNotifications(tx, {
+                  type: "DAILY_CAPACITY_REACHED",
+                  title: "Daily token capacity reached",
+                  message: `The daily token capacity has been reached for ${issued.dateStr}.`,
+                  entityType: "Branch",
+                  entityId: issued.token.branchId,
+                  payload: {
+                    branchId: issued.token.branchId,
+                    appointmentDate: issued.dateStr,
+                    dailyTokenLimit: issued.dailyTokenLimit,
+                    bookedCount: issued.bookedCount,
+                  },
+                  deduplicationKey: `DAILY_CAPACITY_REACHED:${issued.token.branchId}:${issued.dateStr}`,
+                })
+              : [];
+
+          return { ...issued, notification, capacityNotifications };
         });
 
         await broadcastBranchEvent(
@@ -289,6 +307,11 @@ export async function POST(req: NextRequest) {
         );
         after(async () => {
           await deliverNotificationRealtime(result.notification);
+          await Promise.all(
+            result.capacityNotifications.map((notification) =>
+              deliverNotificationRealtime(notification),
+            ),
+          );
         });
 
         return apiCreated(result.token, {

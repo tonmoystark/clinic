@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth-guard";
 import {
@@ -13,6 +13,7 @@ import {
   editRequestQuerySchema,
 } from "@/lib/validations";
 import type { Prisma, RequestStatus } from "@/lib/generated/prisma/client";
+import { createDoctorNotifications, deliverNotificationRealtime } from "@/lib/notifications";
 
 const editRequestSelect = {
   id: true,
@@ -207,10 +208,34 @@ export async function POST(req: NextRequest) {
         ipAddress: authResult.ipAddress,
       });
 
-      return editRequest;
+      const notifications = await createDoctorNotifications(tx, {
+        type: "EDIT_REQUEST_SUBMITTED",
+        title: "New patient edit request",
+        message: `${authResult.user.name} submitted an edit request for ${patient.fullName}.`,
+        entityType: "PatientEditRequest",
+        entityId: editRequest.id,
+        payload: {
+          editRequestId: editRequest.id,
+          patientId: patient.id,
+          patientCode: patient.patientCode,
+          patientName: patient.fullName,
+          requestedById: authResult.user.id,
+        },
+        deduplicationKey: `EDIT_REQUEST_SUBMITTED:${editRequest.id}`,
+      });
+
+      return { editRequest, notifications };
     });
 
-    return apiCreated(created);
+    after(async () => {
+      await Promise.all(
+        created.notifications.map((notification) =>
+          deliverNotificationRealtime(notification),
+        ),
+      );
+    });
+
+    return apiCreated(created.editRequest);
   } catch (error) {
     return handleApiError(error);
   }

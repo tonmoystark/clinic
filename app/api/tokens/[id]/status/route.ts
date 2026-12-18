@@ -12,6 +12,7 @@ import { broadcastBranchEvent } from "@/lib/pusher-server";
 import { tokenDetailSelect } from "@/lib/token-helpers";
 import { idSchema, updateTokenStatusSchema } from "@/lib/validations";
 import { createPatientNotification, deliverNotificationRealtime } from "@/lib/notifications";
+import { createDoctorNotifications } from "@/lib/notifications";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -232,6 +233,26 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
           if (proximityNotification) notifications.push(proximityNotification);
         }
+      }
+
+      if (input.status === "ABSENT" || input.status === "FAILED") {
+        const adminNotifications = await createDoctorNotifications(tx, {
+          type: input.status === "ABSENT" ? "TOKEN_ABSENT" : "TOKEN_FAILED",
+          title: `Token marked ${input.status}`,
+          message: `Token #${existing.tokenNumber} was marked ${input.status}.`,
+          entityType: "Token",
+          entityId: existing.id,
+          payload: {
+            tokenId: existing.id,
+            tokenNumber: existing.tokenNumber,
+            patientId: existing.patientId,
+            status: input.status,
+            branchId: existing.branchId,
+            appointmentDate: dateStr,
+          },
+          deduplicationKey: `TOKEN_${input.status}:${existing.id}:${dateStr}`,
+        });
+        notifications.push(...adminNotifications);
       }
 
       return {
