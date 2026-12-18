@@ -6,3 +6,4 @@ export * from "@/lib/validations/token.schema";
 export * from "@/lib/validations/prescription.schema";
 export * from "@/lib/validations/report.schema";
 export * from "@/lib/validations/audit.schema";
+export * from "@/lib/validations/notification.schema";
