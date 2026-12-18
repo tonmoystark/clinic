@@ -7,3 +7,4 @@ export * from "@/hooks/queries/use-tokens";
 export * from "@/hooks/queries/use-prescriptions";
 export * from "@/hooks/queries/use-reports";
 export * from "@/hooks/queries/use-audit-logs";
+export * from "@/hooks/queries/use-notifications";
