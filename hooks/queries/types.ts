@@ -623,3 +623,72 @@ export interface AuditLogsListMeta extends PaginationMeta {
     topActions: Array<{ action: string; count: number }>;
   };
 }
+
+// ==========================================
+// In-App Notifications
+// ==========================================
+
+export type NotificationType =
+  | "TOKEN_BOOKED"
+  | "TOKEN_IN_ROOM"
+  | "TOKEN_THREE_AHEAD"
+  | "TOKEN_CHECKED"
+  | "TOKEN_ABSENT"
+  | "TOKEN_FAILED"
+  | "TOKEN_SHIFTED"
+  | "PRESCRIPTION_CREATED"
+  | "REPORT_UPLOADED"
+  | "EMPLOYEE_APPROVED"
+  | "EMPLOYEE_SUSPENDED"
+  | "BRANCH_SCHEDULE_CHANGED"
+  | "TOKEN_SHIFTED_INTO_BRANCH"
+  | "EDIT_REQUEST_SUBMITTED"
+  | "DAILY_CAPACITY_REACHED";
+
+export interface NotificationItem {
+  id: string;
+  recipientUserId: string;
+  recipientRole: UserRole;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityType: string | null;
+  entityId: string | null;
+  payload: Record<string, unknown> | null;
+  isRead: boolean;
+  readAt: string | null;
+  deduplicationKey: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationsListMeta extends PaginationMeta {
+  unreadCount: number;
+}
+
+export interface NotificationUnreadCount {
+  unreadCount: number;
+}
+
+export interface MarkNotificationReadMeta {
+  unreadCount: number;
+}
+
+export interface MarkAllNotificationsReadData {
+  markedReadCount: number;
+}
+
+export interface MarkAllNotificationsReadMeta {
+  unreadCount: number;
+}
+
+export interface NotificationRealtimePayload {
+  notificationId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityType: string | null;
+  entityId: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+}
