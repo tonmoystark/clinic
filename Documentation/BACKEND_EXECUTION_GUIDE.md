@@ -90,7 +90,7 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - Keep WhatsApp failures non-blocking and do not use in-app notification deduplication fields as WhatsApp delivery state.
 
 9. **Module I — Doctor Analytics & Operational Reporting:** *(Planned)*
-   - [ ] Extend `GET /api/tokens/stats` for the live operational strip with `pendingEditRequestCount`, `pendingEmployeeCount`, and `checkedWithoutPrescriptionCount` without changing the existing Pusher invalidation contract.
+   - [x] Extend `GET /api/tokens/stats` for the live operational strip with `pendingEditRequestCount`, `pendingEmployeeCount`, and `checkedWithoutPrescriptionCount` without changing the existing Pusher invalidation contract.
    - [ ] Implement `GET /api/analytics/overview` with `DOCTOR_ADMIN` authorization only.
    - [ ] Normalize `from` and `to` to Asia/Dhaka UTC-midnight dates, default to the last 7 days, reject reversed ranges and ranges longer than 90 days, and support `branchId` or `"all"`.
    - [ ] Aggregate the overview in bounded Prisma queries: KPI totals, daily time series, per-branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.

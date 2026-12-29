@@ -78,6 +78,9 @@ export async function GET(req: NextRequest) {
       tokenNumberAgg,
       prescriptionsIssued,
       inRoomToken,
+      pendingEditRequestCount,
+      pendingEmployeeCount,
+      checkedWithoutPrescriptionCount,
     ] = await Promise.all([
       prisma.token.groupBy({
         by: ["status"],
@@ -114,6 +117,22 @@ export async function GET(req: NextRequest) {
             select: { tokenNumber: true },
           })
         : Promise.resolve(null),
+      prisma.patientEditRequest.count({
+        where: { status: "PENDING" },
+      }),
+      prisma.employeeProfile.count({
+        where: {
+          status: "PENDING",
+          ...(query.branchId ? { branchId: query.branchId } : {}),
+        },
+      }),
+      prisma.token.count({
+        where: {
+          ...baseWhere,
+          status: "CHECKED",
+          prescription: null,
+        },
+      }),
     ]);
 
     const statusCounts: Record<TokenStatus, number> = {
@@ -175,6 +194,9 @@ export async function GET(req: NextRequest) {
       onlineCount: sourceCounts.ONLINE,
       walkInCount: sourceCounts.WALK_IN,
       prescriptionsIssued,
+      pendingEditRequestCount,
+      pendingEmployeeCount,
+      checkedWithoutPrescriptionCount,
     });
   } catch (error) {
     return handleApiError(error);
