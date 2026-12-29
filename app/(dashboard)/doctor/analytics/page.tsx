@@ -3,6 +3,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, ChartNoAxesCombinedIcon } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -193,27 +205,281 @@ export default function DoctorAnalyticsPage() {
               </Button>
             </div>
           ) : analytics.data ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Metric
-                label={locale === "bn" ? "মোট বুকিং" : "Total Booked"}
-                value={analytics.data.data.kpis.totalBooked}
-              />
-              <Metric
-                label={locale === "bn" ? "পরীক্ষিত" : "Checked"}
-                value={analytics.data.data.kpis.checked}
-              />
-              <Metric
-                label={locale === "bn" ? "অনুপস্থিত" : "Absent"}
-                value={analytics.data.data.kpis.absent}
-              />
-              <Metric
-                label={locale === "bn" ? "বাতিল" : "Failed"}
-                value={analytics.data.data.kpis.failed}
-              />
-            </div>
+            <AnalyticsSections
+              data={analytics.data.data}
+              locale={locale}
+            />
           ) : null}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function AnalyticsSections({
+  data,
+  locale,
+}: {
+  data: NonNullable<
+    ReturnType<typeof useAnalyticsOverview>["data"]
+  >["data"];
+  locale: "en" | "bn";
+}) {
+  const kpis = [
+    {
+      label: locale === "bn" ? "মোট বুকিং" : "Total Booked",
+      value: data.kpis.totalBooked,
+    },
+    {
+      label: locale === "bn" ? "পরীক্ষিত" : "Checked",
+      value: data.kpis.checked,
+    },
+    {
+      label: locale === "bn" ? "অনুপস্থিত" : "Absent",
+      value: data.kpis.absent,
+    },
+    {
+      label: locale === "bn" ? "বাতিল" : "Failed",
+      value: data.kpis.failed,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((metric) => (
+          <Metric key={metric.label} label={metric.label} value={metric.value} />
+        ))}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {locale === "bn" ? "দৈনিক প্রবণতা" : "Daily Trends"}
+            </CardTitle>
+            <CardDescription>
+              {locale === "bn"
+                ? "বুকিং, পরীক্ষিত এবং প্রেসক্রিপশন"
+                : "Bookings, checked visits, and prescriptions"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data.dailyTimeSeries}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Legend />
+                <Line
+                  type="monotone"
+                  dataKey="booked"
+                  name={locale === "bn" ? "বুকিং" : "Booked"}
+                  stroke="#0f766e"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="checked"
+                  name={locale === "bn" ? "পরীক্ষিত" : "Checked"}
+                  stroke="#2563eb"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="prescriptionsCreated"
+                  name={locale === "bn" ? "প্রেসক্রিপশন" : "Prescriptions"}
+                  stroke="#7c3aed"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {locale === "bn" ? "শাখা ব্যবহার" : "Branch Utilization"}
+            </CardTitle>
+            <CardDescription>
+              {locale === "bn"
+                ? "বুক করা শাখা ও ধারণক্ষমতা"
+                : "Booked volume and capacity reached"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.branchUtilization}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="branchName" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Legend />
+                <Bar
+                  dataKey="bookedCount"
+                  name={locale === "bn" ? "বুকিং" : "Booked"}
+                  fill="#0f766e"
+                />
+                <Bar
+                  dataKey="dailyTokenLimit"
+                  name={locale === "bn" ? "দৈনিক সীমা" : "Daily Limit"}
+                  fill="#94a3b8"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <SummaryCard
+          title={locale === "bn" ? "লাঞ্চ-ব্রেক প্রভাব" : "Lunch-Break Impact"}
+          rows={[
+            [
+              locale === "bn" ? "লাঞ্চসহ টোকেন" : "Tokens on lunch days",
+              data.lunchBreakImpact.lunchBreakTokenCount,
+            ],
+            [
+              locale === "bn" ? "লাঞ্চের আগে" : "Pre-lunch",
+              data.lunchBreakImpact.preLunchCount,
+            ],
+            [
+              locale === "bn" ? "লাঞ্চের পরে" : "Post-lunch",
+              data.lunchBreakImpact.postLunchCount,
+            ],
+          ]}
+        />
+        <SummaryCard
+          title={locale === "bn" ? "শাখা স্থানান্তর" : "Cross-Branch Mobility"}
+          rows={[
+            [
+              locale === "bn" ? "অন্তর্মুখী" : "Incoming",
+              data.crossBranchMobility.incomingCount,
+            ],
+            [
+              locale === "bn" ? "বহির্মুখী" : "Outgoing",
+              data.crossBranchMobility.outgoingCount,
+            ],
+            [
+              locale === "bn" ? "শাখা জোড়" : "Branch pairs",
+              data.crossBranchMobility.pairs.length,
+            ],
+          ]}
+        />
+        <SummaryCard
+          title={locale === "bn" ? "ক্লিনিক্যাল সম্পূর্ণতা" : "Clinical Completeness"}
+          rows={[
+            [
+              locale === "bn" ? "পরীক্ষিত" : "Checked",
+              data.clinicalCompleteness.checkedCount,
+            ],
+            [
+              locale === "bn" ? "প্রেসক্রিপশনসহ" : "With prescription",
+              data.clinicalCompleteness.checkedWithPrescriptionCount,
+            ],
+            [
+              locale === "bn" ? "প্রেসক্রিপশনহীন" : "Missing prescription",
+              data.clinicalCompleteness.checkedWithoutPrescriptionCount,
+            ],
+            [
+              locale === "bn" ? "রূপান্তর %" : "Conversion %",
+              data.clinicalCompleteness.checkedToPrescriptionConversionRate,
+            ],
+          ]}
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {locale === "bn" ? "গভর্নেন্স ও অডিট" : "Governance & Audit"}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Metric
+              label={
+                locale === "bn"
+                  ? "অমীমাংসিত তথ্য পরিবর্তন"
+                  : "Pending edit requests"
+              }
+              value={data.governance.pendingEditRequestCount}
+            />
+            <Metric
+              label={
+                locale === "bn" ? "অমীমাংসিত কর্মচারী" : "Pending employees"
+              }
+              value={data.governance.pendingEmployeeCount}
+            />
+            <Metric
+              label={
+                locale === "bn" ? "পুরাতনতম বয়স (দিন)" : "Oldest pending (days)"
+              }
+              value={data.governance.oldestPendingAgeDays}
+            />
+          </div>
+          <SummaryList
+            title={locale === "bn" ? "অডিট কার্যক্রম" : "Audit actions"}
+            values={data.governance.auditLogCounts.byAction}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SummaryCard({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<[string, number]>;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex items-center justify-between gap-3 text-sm"
+          >
+            <span className="text-muted-foreground">{label}</span>
+            <span className="font-medium">{value}</span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SummaryList({
+  title,
+  values,
+}: {
+  title: string;
+  values: Record<string, number>;
+}) {
+  const entries = Object.entries(values);
+  return (
+    <div className="mt-4">
+      <p className="mb-2 text-sm font-medium">{title}</p>
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">—</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {entries.map(([key, value]) => (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+            >
+              <span className="truncate text-muted-foreground">{key}</span>
+              <span className="font-medium">{value}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
