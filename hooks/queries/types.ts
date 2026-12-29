@@ -468,6 +468,92 @@ export interface TokenStatsPayload {
   prescriptionsIssued: number;
 }
 
+export interface AnalyticsOverviewFilters {
+  [key: string]: string | undefined;
+  from?: string;
+  to?: string;
+  branchId?: string;
+}
+
+export interface AnalyticsDailyPoint {
+  date: string;
+  booked: number;
+  checked: number;
+  absent: number;
+  failed: number;
+  newCount: number;
+  oldCount: number;
+  prescriptionsCreated: number;
+}
+
+export interface AnalyticsBranchUtilization {
+  branchId: string;
+  branchName: string;
+  city: string;
+  bookedCount: number;
+  dailyTokenLimit: number;
+  utilizationPercent: number;
+  capacityReachedCount: number;
+}
+
+export interface AnalyticsOverviewPayload {
+  range: {
+    from: string;
+    to: string;
+    branchId: string;
+  };
+  kpis: {
+    totalBooked: number;
+    checked: number;
+    absent: number;
+    failed: number;
+    upcoming: number;
+    inRoom: number;
+    newCount: number;
+    oldCount: number;
+    onlineCount: number;
+    walkInCount: number;
+    prescriptionsCreated: number;
+  };
+  dailyTimeSeries: AnalyticsDailyPoint[];
+  branchUtilization: AnalyticsBranchUtilization[];
+  lunchBreakImpact: {
+    lunchBreakTokenCount: number;
+    preLunchCount: number;
+    postLunchCount: number;
+  };
+  crossBranchMobility: {
+    incomingCount: number;
+    outgoingCount: number;
+    pairs: Array<{
+      fromBranchId: string;
+      toBranchId: string;
+      count: number;
+    }>;
+  };
+  clinicalCompleteness: {
+    checkedCount: number;
+    checkedWithPrescriptionCount: number;
+    checkedWithoutPrescriptionCount: number;
+    checkedToPrescriptionConversionRate: number;
+    reportUploads: {
+      LAB: number;
+      IMAGING: number;
+      PREVIOUS_RX: number;
+    };
+  };
+  governance: {
+    pendingEditRequestCount: number;
+    oldestPendingAgeDays: number;
+    pendingEmployeeCount: number;
+    auditLogCounts: {
+      byActorRole: Record<string, number>;
+      byEntityType: Record<string, number>;
+      byAction: Record<string, number>;
+    };
+  };
+}
+
 // ==========================================
 // Prescriptions
 // ==========================================

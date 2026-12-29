@@ -155,7 +155,7 @@ Build the notification experience after the existing dashboard shell and shared 
 ### Phase 9: Doctor Analytics & Operational Reporting
 Build after the existing dashboard shell and live operational strip:
 
-- [ ] **Analytics types & query hooks** — Add typed `GET /api/analytics/overview` data types, centralized query keys, and a TanStack Query hook with `from`, `to`, and `branchId` filters.
+- [x] **Analytics types & query hooks** — Add typed `GET /api/analytics/overview` data types, centralized query keys, and a TanStack Query hook with `from`, `to`, and `branchId` filters.
 - [ ] **Doctor Analytics Route** — Add `app/(dashboard)/doctor/analytics/page.tsx`, protected by the existing `DOCTOR_ADMIN` layout.
 - [ ] **Range and Branch Filters** — Default to the last 7 inclusive Asia/Dhaka dates; allow `branchId` or `"all"`; validate reversed ranges and show the backend's 90-day limit error.
 - [ ] **Analytics Visualizations** — Render KPI totals, daily time series, branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.

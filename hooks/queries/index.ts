@@ -8,3 +8,4 @@ export * from "@/hooks/queries/use-prescriptions";
 export * from "@/hooks/queries/use-reports";
 export * from "@/hooks/queries/use-audit-logs";
 export * from "@/hooks/queries/use-notifications";
+export * from "@/hooks/queries/use-analytics";

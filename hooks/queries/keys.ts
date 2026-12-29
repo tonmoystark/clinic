@@ -32,6 +32,10 @@ export const queryKeys = {
   tokenStats: (branchId?: string, date?: string) =>
     ["token-stats", branchId ?? "all", date ?? "today"] as const,
 
+  analyticsAll: ["analytics"] as const,
+  analyticsOverview: (filters?: QueryFilterMap) =>
+    ["analytics", "overview", filters ?? {}] as const,
+
   prescriptionsAll: ["prescriptions"] as const,
   prescriptions: (filters?: QueryFilterMap) =>
     ["prescriptions", filters ?? {}] as const,
