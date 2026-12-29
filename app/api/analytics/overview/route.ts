@@ -165,6 +165,8 @@ export async function GET(req: NextRequest) {
       checkedPrescriptionCount,
       auditLogRows,
       lunchTokenRows,
+      scopedTokenIds,
+      scopedEmployeeIds,
     ] = await Promise.all([
       prisma.token.groupBy({
         by: ["appointmentDate", "branchId", "status", "visitType", "source"],
@@ -198,6 +200,15 @@ export async function GET(req: NextRequest) {
             gte: from,
             lt: addUtcDays(to, 1),
           },
+          ...(branchIds.length > 0
+            ? {
+                patient: {
+                  tokens: {
+                    some: tokenWhere,
+                  },
+                },
+              }
+            : {}),
         },
         select: { reportType: true },
       }),
@@ -256,6 +267,7 @@ export async function GET(req: NextRequest) {
           actorRole: true,
           entityType: true,
           action: true,
+          entityId: true,
         },
       }),
       prisma.token.findMany({
@@ -265,6 +277,18 @@ export async function GET(req: NextRequest) {
           appointmentDate: true,
           scheduledTime: true,
         },
+      }),
+      prisma.token.findMany({
+        where: tokenWhere,
+        select: { id: true },
+      }),
+      prisma.employeeProfile.findMany({
+        where: {
+          ...(branchIds.length > 0
+            ? { branchId: { in: branchIds } }
+            : {}),
+        },
+        select: { id: true },
       }),
     ]);
 
@@ -435,6 +459,13 @@ export async function GET(req: NextRequest) {
       const toBranchId =
         typeof after?.toBranchId === "string" ? after.toBranchId : null;
       if (!fromBranchId || !toBranchId) continue;
+      if (
+        selectedBranchId &&
+        fromBranchId !== selectedBranchId &&
+        toBranchId !== selectedBranchId
+      ) {
+        continue;
+      }
 
       outgoing.set(fromBranchId, (outgoing.get(fromBranchId) ?? 0) + 1);
       incoming.set(toBranchId, (incoming.get(toBranchId) ?? 0) + 1);
@@ -467,7 +498,30 @@ export async function GET(req: NextRequest) {
     const auditActorRoleCounts = new Map<string, number>();
     const auditEntityTypeCounts = new Map<string, number>();
     const auditActionCounts = new Map<string, number>();
-    for (const log of auditLogRows) {
+    const scopedAuditEntityIds = new Set([
+      ...branches.map((branch) => branch.id),
+      ...prescriptionRows.map((prescription) => prescription.id),
+      ...scopedTokenIds.map((token) => token.id),
+      ...scopedEmployeeIds.map((employee) => employee.id),
+    ]);
+    const filteredAuditLogRows =
+      selectedBranchId === null
+        ? auditLogRows
+        : auditLogRows.filter((log) => {
+            if (log.entityType === "Branch") {
+              return branchIds.includes(log.entityId);
+            }
+            if (
+              log.entityType === "Token" ||
+              log.entityType === "Prescription" ||
+              log.entityType === "EmployeeProfile"
+            ) {
+              return scopedAuditEntityIds.has(log.entityId);
+            }
+            return false;
+          });
+
+    for (const log of filteredAuditLogRows) {
       auditActorRoleCounts.set(
         log.actorRole,
         (auditActorRoleCounts.get(log.actorRole) ?? 0) + 1,
