@@ -56,6 +56,7 @@ function playQueueChime(): void {
 export interface UseLiveQueueSyncOptions {
   branchId: string | null | undefined;
   date: string | null | undefined;
+  enabled?: boolean;
   playChimeOnInRoom?: boolean;
   onTokenInRoom?: (event: TokenUpdatedEvent) => void;
 }
@@ -67,6 +68,7 @@ export interface UseLiveQueueSyncOptions {
 export function useLiveQueueSync({
   branchId,
   date,
+  enabled = true,
   playChimeOnInRoom = false,
   onTokenInRoom,
 }: UseLiveQueueSyncOptions): void {
@@ -74,7 +76,7 @@ export function useLiveQueueSync({
   const soundEnabled = useAppStore((state) => state.soundEnabled);
 
   useEffect(() => {
-    if (!branchId || !date) return;
+    if (!enabled || !branchId || !date) return;
 
     const pusher = getPusherClient();
     if (!pusher) return;
@@ -120,5 +122,13 @@ export function useLiveQueueSync({
       channel.unbind("token:shifted", handleShifted);
       pusher.unsubscribe(channelName);
     };
-  }, [branchId, date, playChimeOnInRoom, soundEnabled, onTokenInRoom, queryClient]);
+  }, [
+    enabled,
+    branchId,
+    date,
+    playChimeOnInRoom,
+    soundEnabled,
+    onTokenInRoom,
+    queryClient,
+  ]);
 }
