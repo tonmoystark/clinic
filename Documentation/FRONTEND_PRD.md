@@ -12,7 +12,7 @@
 The frontend is a high-speed, bilingual (**English & বাংলা**), role-adaptive clinical web application connecting directly to the RESTful Next.js Route Handlers (`app/api/**`) via **TanStack Query** (no Server Actions). 
 
 It serves three distinct user experiences under a unified design system:
-1. **Doctor / Admin Command Center (`DOCTOR_ADMIN`):** Rapid clinical consultation workspace, live multi-branch queue control, structured prescription builder with one-click A4 printing, employee governance, demographic edit approvals, and audit log inspection.
+1. **Doctor / Admin Command Center (`DOCTOR_ADMIN`):** Rapid clinical consultation workspace, live multi-branch queue control, structured prescription builder with one-click A4 printing, employee governance, demographic edit approvals, audit log inspection, and range-based operational analytics.
 2. **Staff / Compounder Reception Desk (`EMPLOYEE`):** High-throughput walk-in token registration, live waiting room queue triage (`IN_ROOM`, `CHECKED`, `ABSENT`), cross-branch patient transfers, demographic edit-request submission, and role-specific account/branch notifications.
 3. **Patient Self-Service Portal (`PATIENT`):** Frictionless online appointment booking, privacy-masked live queue tracker ("How many patients ahead of me?"), diagnostic report uploader (Cloudinary), digital prescription archive, and real-time token/clinical notifications.
 
@@ -27,6 +27,7 @@ It serves three distinct user experiences under a unified design system:
 | **UI Component System** | **shadcn/ui** + Lucide Icons | Pre-installed accessible primitives in `components/ui/` (Dialogs, Drawers, Data Tables, Command Palette, Badges, Base UI Toasts) |
 | **Server State & Cache** | **TanStack Query v5** | All `GET` queries and `POST/PATCH/PUT` mutations against `/api/**`; optimistic updates & cache invalidation |
 | **Real-Time Sync** | **Pusher JS (`pusher-js`)** | Subscribes to public queue channels and recipient-private notification channels; invalidates queue and notification TanStack Query keys |
+| **Analytics** | TanStack Query + Recharts | Fetches read-only range/branch aggregates from `/api/analytics/overview`; no live queue Pusher subscription |
 | **Notifications** | TanStack Query + Pusher + Base UI Toast | Displays persisted recipient-scoped notifications, unread counts, mark-read actions, and live `notification:new` toasts |
 | **Client & Draft State** | **Zustand** (with `persist`) | Active `selectedBranchId`, `selectedDate`, bilingual `locale` (`en` \| `bn`), sidebar state, and unsaved Prescription Builder drafts |
 | **Forms & Validation** | React Hook Form + **Zod** | Reuses backend Zod schemas (`lib/validations/*`) for instant client-side field validation |
@@ -94,7 +95,8 @@ app/
 │   │   ├── edit-requests/page.tsx        # Approve/reject Employee demographic edit diffs
 │   │   ├── branches/page.tsx             # Manage branches, daily limits & weekly schedules
 │   │   ├── employees/page.tsx            # Create staff accounts, approve/reactivate, assign branches, suspend/ban
-│   │   └── audit-logs/page.tsx           # Filterable compliance & activity log table
+│   │   ├── audit-logs/page.tsx           # Filterable compliance & activity log table
+│   │   └── analytics/page.tsx            # Range-based operational reporting (DOCTOR_ADMIN)
 │   │
 │   ├── employee/                         # Role: EMPLOYEE (ACTIVE)
 │   │   ├── page.tsx                      # Reception Live Queue Board + Walk-in Token Modal
@@ -116,8 +118,14 @@ app/
 
 ### 5.1 Doctor / Admin Workspace (`DOCTOR_ADMIN`)
 1. **Live Queue & Daily KPIs (`/doctor`):**
-   - **KPI Strip:** Total Booked Today, Tokens Remaining, Checked Count, New vs. Old Patient Ratio.
+   - **KPI Strip:** Total Booked Today, Tokens Remaining, Checked Count, New vs. Old Patient Ratio, Prescriptions Issued, pending edit requests, pending employees, and `CHECKED` tokens without a prescription.
    - **Interactive Token Table:** Filter by status (`ALL`, `UPCOMING`, `IN_ROOM`, `CHECKED`, `ABSENT`, `FAILED`). Quick action buttons to move `UPCOMING` → `IN_ROOM`, open **Consult**, or **Shift Branch**.
+2. **Doctor Analytics (`/doctor/analytics`):**
+   - Date range defaults to the last 7 inclusive Asia/Dhaka dates and accepts a maximum 90-day range.
+   - Supports a single branch or `"all"` active branches.
+   - Renders KPI totals, daily time series, branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.
+   - Uses `GET /api/analytics/overview` only and does not subscribe to live queue Pusher channels.
+   - Wait-time and consultation-duration views are deferred until backend `calledAt` and `checkedAt` timestamps exist.
 2. **Consultation & Prescription Builder (`/doctor/consult/[tokenId]`):**
    - Resolves the active token from the current branch/date `GET /api/tokens` query cache (using its `patientId` to load `GET /api/patients/[id]` dossier, past prescriptions, and reports).
    - **Vitals Bar:** BP (`120/80`), Pulse, Temp, Weight, Height, SpO2.

@@ -16,6 +16,7 @@ Never build feature pages before the shared data layer, state store, and role-pr
 6. **Phase 6:** Patient Self-Service Portal (`patient`, `patient/book`, `patient/profile`, `patient/prescriptions`, `patient/reports`)
 7. **Phase 7:** Split-Screen Consultation, A4 Prescription Print, Supervised Edit Approvals & Audit Logs (`doctor/consult/[tokenId]`, `doctor/patients`, `doctor/edit-requests`, `doctor/audit-logs`)
 8. **Phase 8:** In-App Notification Center (shared top-header bell, unread count, read actions, and private Pusher notifications)
+9. **Phase 9:** Doctor Analytics & Operational Reporting (`/doctor/analytics`, range filters, branch filters, read-only overview queries)
 
 ---
 
@@ -60,8 +61,6 @@ Build all query and mutation hooks once so UI components stay clean and declarat
 - [x] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
 - [x] **`hooks/use-live-notifications.ts`** — Subscribes to private Pusher channel `private-notifications-${userId}` for `notification:new`; invalidates notification list/unread-count queries and shows a concise toast.
 
----
-
 ### Phase 3: Role Guards, Role Router & Shared App Shell
 Wire authentication, role isolation (compatible with Next.js 16 `cacheComponents: true`), and the persistent layout shell:
 
@@ -105,6 +104,7 @@ Build the highest-priority real-time queue workspace shared between `DOCTOR_ADMI
   - `ShiftBranchModal.tsx` — Target branch & date selector showing live remaining capacity (`GET /api/branches?date=...`) before calling `PATCH /api/tokens/[id]/shift-branch`.
   - `MaskedQueueBoard.tsx` — Privacy-safe waiting room board rendering `GET /api/tokens/queue` (zero PII).
 - [x] **`app/(dashboard)/doctor/page.tsx`** — Daily KPI strip (`GET /api/tokens/stats`: Booked, Remaining, Checked, New vs. Old, Prescriptions Issued) + `StaffTokenTable` + Walk-In button.
+- [ ] **Live Operational Strip completion** — Extend the doctor dashboard to consume `pendingEditRequestCount`, `pendingEmployeeCount`, and `checkedWithoutPrescriptionCount` from `GET /api/tokens/stats`; retain existing branch/date Pusher invalidation.
 - [x] **`app/(dashboard)/employee/page.tsx`** — High-speed Reception Queue Board + KPI bar + `WalkInTokenModal` + `ShiftBranchModal`.
 - [x] **`app/(dashboard)/employee/patients/page.tsx`** — Patient search directory for registration and demographic edit requests only. Staff cannot access dossiers, visit history, prescriptions, or diagnostic reports.
 - [x] **`app/queue-display/[branchId]/page.tsx`** — Full-screen Waiting Room TV/Kiosk display (authenticated session) showing large **"Now Serving: Token #XX"**, next 5 upcoming tokens, bilingual numerals, optional sound chime, and live Pusher updates via `useLiveQueueSync`.
@@ -152,6 +152,17 @@ Build the notification experience after the existing dashboard shell and shared 
 - [x] **Role-Specific Entry State** — Render the same notification center in doctor, employee, and patient shells; adapt no route permissions and show only server-scoped recipient notifications.
 - [x] **Verification** — Test unread count, individual read, mark-all-read, private-channel isolation, Pusher fallback, and notification appearance for each role trigger.
 
+### Phase 9: Doctor Analytics & Operational Reporting
+Build after the existing dashboard shell and live operational strip:
+
+- [ ] **Analytics types & query hooks** — Add typed `GET /api/analytics/overview` data types, centralized query keys, and a TanStack Query hook with `from`, `to`, and `branchId` filters.
+- [ ] **Doctor Analytics Route** — Add `app/(dashboard)/doctor/analytics/page.tsx`, protected by the existing `DOCTOR_ADMIN` layout.
+- [ ] **Range and Branch Filters** — Default to the last 7 inclusive Asia/Dhaka dates; allow `branchId` or `"all"`; validate reversed ranges and show the backend's 90-day limit error.
+- [ ] **Analytics Visualizations** — Render KPI totals, daily time series, branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.
+- [ ] **No Live Pusher Subscription** — The analytics page must not subscribe to queue Pusher channels or invalidate analytics queries from live queue events; refresh explicitly or by normal query invalidation.
+- [ ] **Deferred Metrics** — Do not render wait-time or consultation-duration metrics until backend `calledAt` and `checkedAt` timestamps exist.
+- [ ] **Verification** — Verify doctor-only access, 7-day default, 90-day limit, reversed-range handling, branch `"all"` behavior, responsive charts/tables, and no Pusher dependency.
+
 ---
 
 ## 3. Quality & Verification Gate (Run After Each Phase)
@@ -162,6 +173,7 @@ Before moving to the next phase, confirm:
 4. **Bilingual & responsive check:** Toggle `EN` ↔ `বাংলা` and test mobile (`375px`) + desktop (`1280px+`) layouts.
 5. **Real-time check (Phases 5+):** Open Doctor/Employee desk and Patient portal side-by-side in two browsers to confirm Pusher events invalidate queues live.
 6. **Notification check (Phase 8):** Trigger one patient, employee, and doctor/admin notification and verify private-channel delivery, unread count, individual read, mark-all-read, and persisted REST retrieval.
+7. **Analytics check (Phase 9):** Verify the doctor-only analytics route, 7-day default, 90-day limit, reversed-range handling, branch `"all"` behavior, range-based charts/tables, and absence of live Pusher dependency.
 
 ---
 
@@ -173,7 +185,7 @@ Build sequentially after the 5-step backend lunch-break API is in place so docto
 - [x] **Patient Booking Flow (`app/(dashboard)/patient/book/page.tsx`)** — Display configured lunch breaks on branch cards and the booking summary, and show actionable `LUNCH_BREAK_CONFLICT` / `CHAMBER_SLOTS_FULL` error messages.
 - [x] **Masked Queue & Patient Dashboard (`components/tokens/MaskedQueueBoard.tsx` & `app/(dashboard)/patient/page.tsx`)** — Display chamber hours and configured lunch-break notice on the patient queue and active-token dashboard.
 
-### Phase 9: WhatsApp Alerts (Planned / Not Implemented)
+### Phase 10: WhatsApp Alerts (Planned / Not Implemented)
 Build this only after backend/provider approval:
 
 - [ ] Add patient opt-in and WhatsApp preference UI.
