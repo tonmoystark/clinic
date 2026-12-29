@@ -49,7 +49,7 @@ Install packages and set up client-only infrastructure before writing hooks or p
 Build all query and mutation hooks once so UI components stay clean and declarative:
 
 - [x] **`hooks/queries/keys.ts`** — Centralized `queryKeys` factory (`branches`, `branchDetail`, `branchSchedule`, `employees`, `patients`, `patientDetail`, `patientMe`, `editRequests`, `tokens`, `publicQueue`, `tokenStats`, `prescriptions`, `prescriptionDetail`, `reports`, `auditLogs`, `notifications`, `notificationUnreadCount`).
-- [ ] **Notification query hooks** — Add typed hooks for `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/[id]/read`, and `PATCH /api/notifications/read-all`.
+- [x] **Notification query hooks** — Implement typed hooks for `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/[id]/read`, and `PATCH /api/notifications/read-all`.
 - [x] **`hooks/queries/use-branches.ts`** — `useBranches(date, includeInactive)`, `useBranchDetail(id, date)`, `useBranchSchedule(id)`, `useCreateBranch()`, `useUpdateBranch()`, `useUpsertBranchSchedule()`.
 - [x] **`hooks/queries/use-employees.ts`** — `useEmployees(filters)`, `useCreateEmployee()`, `useUpdateEmployeeStatus()`.
 - [x] **`hooks/queries/use-patients.ts`** — `usePatients(filters)`, `usePatientDetail(id)`, `usePatientMe()`, `useCreateWalkInPatient()`, `useUpdatePatientMe()`, `useUpdatePatient()`, `useEditRequests(filters)`, `useCreateEditRequest()`, `useReviewEditRequest()`.
@@ -58,7 +58,7 @@ Build all query and mutation hooks once so UI components stay clean and declarat
 - [x] **`hooks/queries/use-reports.ts`** — `useReports(filters)` + `useUploadReport()` (3-step orchestrated mutation: `POST /api/reports/sign-upload` → direct XHR/fetch upload to Cloudinary with progress callback → `POST /api/reports`).
 - [x] **`hooks/queries/use-audit-logs.ts`** — `useAuditLogs(filters)`.
 - [x] **`hooks/use-live-queue-sync.ts`** — Subscribes to Pusher `branch-${branchId}-${date}` on `token:created`, `token:updated`, and `token:shifted`; invalidates `tokens`, `publicQueue`, `tokenStats`, and `branches` queries, and plays an optional audio chime on `IN_ROOM`.
-- [ ] **`hooks/use-live-notifications.ts`** — Subscribes to private Pusher channel `private-notifications-${userId}` for `notification:new`; invalidates notification list/unread-count queries and shows a concise toast.
+- [x] **`hooks/use-live-notifications.ts`** — Subscribes to private Pusher channel `private-notifications-${userId}` for `notification:new`; invalidates notification list/unread-count queries and shows a concise toast.
 
 ---
 
@@ -172,3 +172,11 @@ Build sequentially after the 5-step backend lunch-break API is in place so docto
 - [x] **Doctor Schedule Editor (`components/branches/BranchScheduleSheet.tsx` & `app/(dashboard)/doctor/branches/page.tsx`)** — Add `lunchStartTime` / `lunchEndTime` time inputs per weekday (plus clear/disable lunch toggle), validate with `upsertScheduleSchema`, subtract lunch break duration from live weekly hours/capacity preview, and display lunch hours on branch schedule cards.
 - [x] **Patient Booking Flow (`app/(dashboard)/patient/book/page.tsx`)** — Display configured lunch breaks on branch cards and the booking summary, and show actionable `LUNCH_BREAK_CONFLICT` / `CHAMBER_SLOTS_FULL` error messages.
 - [x] **Masked Queue & Patient Dashboard (`components/tokens/MaskedQueueBoard.tsx` & `app/(dashboard)/patient/page.tsx`)** — Display chamber hours and configured lunch-break notice on the patient queue and active-token dashboard.
+
+### Phase 9: WhatsApp Alerts (Planned / Not Implemented)
+Build this only after backend/provider approval:
+
+- [ ] Add patient opt-in and WhatsApp preference UI.
+- [ ] Add WhatsApp delivery-status presentation and retry/error handling if the product requires user-visible feedback.
+- [ ] Add booking, branch-shift, and turn-proximity alert triggers through the backend integration.
+- [ ] Verify consent, provider configuration, deduplicated delivery, fallback behavior, and privacy controls.

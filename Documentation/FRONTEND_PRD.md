@@ -1,8 +1,10 @@
 # Frontend Product Requirements Document (PRD)
 **Project:** Multi-Branch Doctor Chamber & Live Token Management System  
-**Document Version:** 1.0  
-**Date:** December 5, 2026  
+**Document Version:** 1.1
+**Date:** December 29, 2026
 **Target Stack:** Next.js (App Router), React, TypeScript, TanStack Query, Zustand, Pusher Client, shadcn/ui, Tailwind CSS, `react-to-print`
+
+> **Implementation status:** The frontend features described in this document are implemented for the current scope, including in-app notifications. WhatsApp is **planned but not implemented**; no WhatsApp opt-in, preference, provider, or alert UI is currently part of the application.
 
 ---
 
@@ -69,6 +71,7 @@ To stand out from generic admin templates and feel trustworthy in a Bangladeshi 
    - Format token numbers and stats using `new Intl.NumberFormat('bn-BD')` when Bangla is active (`টোকেন #১২`), while keeping medicine brand names (`Tab. Napa Extend 665mg`) in English on printed prescriptions for pharmacy safety.
 6. **Command Palette (`Ctrl+K` / `Cmd+K`):** Using shadcn's `<Command />` component, allow Doctor and Staff to search any patient by phone number (`017...`) or patient code (`PT-2026-...`) from anywhere in the app.
 7. **Notification Center:** Every authenticated role has a bell control in the top header showing the live unread count, paginated recent notifications, read/unread styling, and a **Mark all as read** action.
+8. **WhatsApp Alerts (Future Phase):** WhatsApp booking, branch-shift, and turn-proximity alerts are intentionally out of the current implementation. They require a later product-approved opt-in and backend-provider design.
 
 ---
 
