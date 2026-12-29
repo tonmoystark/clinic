@@ -160,8 +160,8 @@ Build after the existing dashboard shell and live operational strip:
 - [x] **Range and Branch Filters** — Default to the last 7 inclusive Asia/Dhaka dates; allow `branchId` or `"all"`; validate reversed ranges and show the backend's 90-day limit error.
 - [x] **Analytics Visualizations** — Render KPI totals, daily time series, branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.
 - [x] **No Live Pusher Subscription** — The analytics page must not subscribe to queue Pusher channels or invalidate analytics queries from live queue events; refresh explicitly or by normal query invalidation.
-- [ ] **Deferred Metrics** — Do not render wait-time or consultation-duration metrics until backend `calledAt` and `checkedAt` timestamps exist.
-- [ ] **Verification** — Verify doctor-only access, 7-day default, 90-day limit, reversed-range handling, branch `"all"` behavior, responsive charts/tables, and no Pusher dependency.
+- [x] **Deferred Metrics** — Do not render wait-time or consultation-duration metrics until backend `calledAt` and `checkedAt` timestamps exist.
+- [x] **Verification** — Verify doctor-only access, 7-day default, 90-day limit, reversed-range handling, branch `"all"` behavior, responsive charts/tables, and no Pusher dependency.
 
 ---
 
