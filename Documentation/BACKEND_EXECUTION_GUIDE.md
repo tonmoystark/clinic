@@ -28,6 +28,7 @@ Create these files first before touching `src/app/api/`:
 - [x] **`src/lib/pusher-server.ts`** — Singleton `pusherServer` instance + `broadcastBranchEvent(branchId, dateStr, event, payload)`.
 - [x] **`src/lib/cloudinary.ts`** — Cloudinary v2 config and `generateUploadSignature()` helper.
 - [x] **Notification utility module** — Persist recipient-scoped records, prevent duplicate trigger delivery, and publish `notification:new` after the primary mutation succeeds.
+- [ ] **Analytics query utility** — Add date normalization, inclusive range validation (default 7 days, maximum 90), and branch `"all"` resolution. Analytics must remain read-only and DOCTOR_ADMIN-only.
 
 ### Phase 2: Shared Validation Layer (`src/lib/validations/`)
 - [x] **`branch.schema.ts`** — `createBranchSchema`, `upsertScheduleSchema` (including optional paired `lunchStartTime` / `lunchEndTime` validation: `startTime < lunchStartTime < lunchEndTime < endTime`)
@@ -36,6 +37,7 @@ Create these files first before touching `src/app/api/`:
 - [x] **`token.schema.ts`** — `createTokenSchema`, `updateTokenStatusSchema`, `shiftBranchSchema`
 - [x] **`prescription.schema.ts`** — `createPrescriptionSchema`, `updatePrescriptionSchema`
 - [x] **`report.schema.ts`** — `signReportSchema`, `saveReportSchema`
+- [ ] **`analytics.schema.ts`** — Validate `from`, `to`, `branchId` (single branch or `"all"`), inclusive date ranges, and the 90-day maximum.
 
 ### Phase 3: Seed Initial Admin & Branch (`prisma/seed.ts`)
 - [x] Seed 1 `DOCTOR_ADMIN` user (or promote your registered test user in Neon Studio to `role = 'DOCTOR_ADMIN'`).
@@ -86,6 +88,15 @@ Build and test each module in Postman / Thunder Client / REST Client before movi
    - Reintroduce opt-in and delivery-state fields through a reviewed Prisma migration.
    - Implement provider configuration, templates, consent handling, retry/dead-letter behavior, and deduplicated booking, branch-shift, and three-token-ahead delivery.
    - Keep WhatsApp failures non-blocking and do not use in-app notification deduplication fields as WhatsApp delivery state.
+
+9. **Module I — Doctor Analytics & Operational Reporting:** *(Planned)*
+   - [ ] Extend `GET /api/tokens/stats` for the live operational strip with `pendingEditRequestCount`, `pendingEmployeeCount`, and `checkedWithoutPrescriptionCount` without changing the existing Pusher invalidation contract.
+   - [ ] Implement `GET /api/analytics/overview` with `DOCTOR_ADMIN` authorization only.
+   - [ ] Normalize `from` and `to` to Asia/Dhaka UTC-midnight dates, default to the last 7 days, reject reversed ranges and ranges longer than 90 days, and support `branchId` or `"all"`.
+   - [ ] Aggregate the overview in bounded Prisma queries: KPI totals, daily time series, per-branch utilization/capacity, lunch impact, cross-branch mobility, clinical completeness, and governance/audit rollups.
+   - [ ] Derive `capacityReachedCount` from persisted token and schedule data: count a branch/date only when active token count reaches effective capacity, defined as the lower of `dailyTokenLimit` and calculable schedule slots after lunch; omit branch/dates without an operating schedule.
+   - [ ] Defer wait-time and consultation-duration metrics until explicit `calledAt` and `checkedAt` token timestamps exist.
+   - [ ] Verify no analytics request emits Pusher events and no analytics response triggers N+1 queries.
 
 ---
 
