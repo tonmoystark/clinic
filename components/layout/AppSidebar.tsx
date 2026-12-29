@@ -6,6 +6,7 @@ import {
   ActivityIcon,
   Building2Icon,
   CalendarPlusIcon,
+  ChartNoAxesCombinedIcon,
   ClipboardCheckIcon,
   FileTextIcon,
   FolderHeartIcon,
@@ -41,6 +42,11 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { href: "/doctor/branches", labelKey: "branches", icon: Building2Icon },
     { href: "/doctor/employees", labelKey: "employees", icon: UserCogIcon },
     { href: "/doctor/audit-logs", labelKey: "auditLogs", icon: HistoryIcon },
+    {
+      href: "/doctor/analytics",
+      labelKey: "analytics",
+      icon: ChartNoAxesCombinedIcon,
+    },
   ],
   EMPLOYEE: [
     {
